@@ -1,0 +1,34 @@
+{
+  "name": "forma",
+  "version": "0.3.1",
+  "private": true,
+  "description": "forma-template \u2014 a Clatch app with a native macOS GUI and an agent CLI, kept in sync over one shared state.",
+  "scripts": {
+    "dev": "vite",
+    "build": "scripts/build.sh",
+    "build:web": "vite build",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "typecheck": "tsc --noEmit",
+    "check": "node scripts/check-manifest.mjs",
+    "verify": "scripts/verify.sh",
+    "package": "scripts/package.sh",
+    "validate": "scripts/validate.sh",
+    "pack": "scripts/pack.sh",
+    "rename": "scripts/rename.sh",
+    "tauri": "tauri"
+  },
+  "type": "module",
+  "dependencies": {
+    "@tauri-apps/api": "^2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "typescript": "^5.5.3",
+    "vite": "^5.4.0"
+  }
+}

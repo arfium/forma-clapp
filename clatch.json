@@ -1,0 +1,63 @@
+{
+  "manifestVersion": 1,
+  "type": "clapp",
+  "id": "com.arfium.forma",
+  "name": "Forma",
+  "description": "A starting point for building your own clapp.",
+  "about": "A working Clatch app with nothing in it: a native window, a command line for agents, and one shared state behind both. Rename it with one command, replace the demo state with your own, and the rest is done. The two channels, the packaging, the icon rules and the release workflow are already correct, which is most of what there is to get wrong. Fork it; there is nothing here to install.",
+  "tags": [
+    "template",
+    "example"
+  ],
+  "version": "0.3.1",
+  "protocol": 2,
+  "icon": "assets/icon.png",
+  "banner": "assets/banner.png",
+  "launch": {
+    "macos": "bin/forma",
+    "windows": "bin/forma.exe",
+    "args": [
+      "app"
+    ]
+  },
+  "connector": {
+    "cli": "forma",
+    "cliBin": "bin/forma",
+    "commands": [
+      {
+        "name": "state",
+        "about": "print the shared state (message, count, note)"
+      },
+      {
+        "name": "set",
+        "about": "set the shared message"
+      },
+      {
+        "name": "bump",
+        "about": "increment the counter"
+      },
+      {
+        "name": "say",
+        "about": "show the human a short note"
+      },
+      {
+        "name": "focus",
+        "about": "focus the app window"
+      },
+      {
+        "name": "close",
+        "about": "quit the app"
+      }
+    ],
+    "signals": [
+      {
+        "id": "changed",
+        "type": "context"
+      },
+      {
+        "id": "poke",
+        "type": "run"
+      }
+    ]
+  }
+}
