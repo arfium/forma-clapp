@@ -5,8 +5,8 @@
 # platform nothing here builds is a platform the manifest must not name.
 #
 # ONE JOB PER PLATFORM. The manifest check and the keyless-resolution proof ride along on
-# macOS rather than taking a third runner, and Release triggers on tags only — so no
-# platform is ever built twice for one push.
+# macOS rather than taking a third runner. The Windows depot that ships is built by
+# windows.yml on win-builder, not here.
 #
 # Nothing to configure: clappkit is a PUBLIC submodule and depends on nothing private, so
 # every job runs on a bare runner with no secret and no key.

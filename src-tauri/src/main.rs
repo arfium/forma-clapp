@@ -1,5 +1,6 @@
-//! The template forma — one binary, two roles: `forma app` is the window Clatch
-//! launches, `forma <verb>` is the agent's CLI.
+//! Forma as a clapp — one binary, two roles: `forma app` is the window Clatch launches
+//! (the live model, rendered by Forma's own studio renderer), `forma <verb>` is the
+//! agent's CLI.
 //!
 //! Deliberately not `windows_subsystem = "windows"`. That applies to the whole image, but
 //! this image is two roles: a GUI-subsystem process has no console, so every `println!`
@@ -8,6 +9,9 @@
 
 mod app;
 mod cli;
+mod depot;
+mod os;
+mod session;
 mod state;
 
 const APP_ID: &str = "com.arfium.forma";

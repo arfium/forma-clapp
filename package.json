@@ -1,13 +1,13 @@
 {
   "name": "forma",
-  "version": "0.3.1",
+  "version": "0.1.0",
   "private": true,
-  "description": "forma-template \u2014 a Clatch app with a native macOS GUI and an agent CLI, kept in sync over one shared state.",
+  "description": "Forma as a clapp: the live model in a native window, and Forma's whole command line for agents.",
   "scripts": {
     "dev": "vite",
     "build": "scripts/build.sh",
     "build:web": "vite build",
-    "test": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml && node scripts/test-window.mjs",
     "typecheck": "tsc --noEmit",
     "check": "node scripts/check-manifest.mjs",
     "verify": "scripts/verify.sh",
@@ -15,20 +15,26 @@
     "validate": "scripts/validate.sh",
     "pack": "scripts/pack.sh",
     "rename": "scripts/rename.sh",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "engine": "scripts/build-engine.sh"
   },
   "type": "module",
   "dependencies": {
-    "@tauri-apps/api": "^2",
+    "@tauri-apps/api": "^2.13",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2",
+    "@tauri-apps/cli": "^2.13",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
     "typescript": "^5.5.3",
     "vite": "^5.4.0"
+  },
+  "license": "GPL-3.0-or-later",
+  "forma": {
+    "upstream": "https://github.com/wrong-nebula/forma",
+    "commit": "089f2dfd8d71e30730d143599926aa9b2fb90e79"
   }
 }

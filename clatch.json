@@ -3,13 +3,15 @@
   "type": "clapp",
   "id": "com.arfium.forma",
   "name": "Forma",
-  "description": "A starting point for building your own clapp.",
-  "about": "A working Clatch app with nothing in it: a native window, a command line for agents, and one shared state behind both. Rename it with one command, replace the demo state with your own, and the rest is done. The two channels, the packaging, the icon rules and the release workflow are already correct, which is most of what there is to get wrong. Fork it; there is nothing here to install.",
+  "description": "Design 3D parts and objects, watch them take shape, and save them for printing.",
+  "about": "Make 3D models of parts, brackets, gears and enclosures, and watch each one take shape in the window as it is built. Look at it from every side, pick out a single part, undo a step, and save the result for a 3D printer, for other design software or as a picture. Your agent does the modelling beside you and checks that every part is solid and ready to print, and you see each change as it lands. It all works offline, with no account. Built from the open-source Forma; not made by its authors.",
   "tags": [
-    "template",
-    "example"
+    "creative",
+    "design",
+    "3d",
+    "cad"
   ],
-  "version": "0.3.1",
+  "version": "0.1.0",
   "protocol": 2,
   "icon": "assets/icon.png",
   "banner": "assets/banner.png",
@@ -25,38 +27,82 @@
     "cliBin": "bin/forma",
     "commands": [
       {
-        "name": "state",
-        "about": "print the shared state (message, count, note)"
+        "name": "open",
+        "about": "open the window; with a script, mesh or STEP file, make that the live model"
       },
       {
-        "name": "set",
-        "about": "set the shared message"
+        "name": "apply",
+        "about": "run Forma-Pipe code on the live model in the window (forma-mcp eval), with optional exports"
       },
       {
-        "name": "bump",
-        "about": "increment the counter"
+        "name": "inspect",
+        "about": "the live model: invariants, one part, lint and contacts, or a spec topic; given a mesh file, inspect that"
       },
       {
-        "name": "say",
-        "about": "show the human a short note"
+        "name": "tx",
+        "about": "checkpoint, roll back, undo or reset the live model"
+      },
+      {
+        "name": "export",
+        "about": "write the live model to .glb, .step, .3mf, .stl, .obj, .svg, .blend or a .png render"
+      },
+      {
+        "name": "status",
+        "about": "the live model and what the person is looking at; does not start the app"
+      },
+      {
+        "name": "mcp",
+        "about": "a stdio MCP server (eval, inspect, tx, export) on the live model"
       },
       {
         "name": "focus",
-        "about": "focus the app window"
+        "about": "bring the Forma window to the front"
       },
       {
         "name": "close",
-        "about": "quit the app"
+        "about": "quit the Forma app"
+      },
+      {
+        "name": "eval",
+        "about": "build a Forma-Pipe script one-shot and export, render or draw it, without the window"
+      },
+      {
+        "name": "lint",
+        "about": "geometric lint and assembly contact graph of a script"
+      },
+      {
+        "name": "render",
+        "about": "studio preview PNG of a script"
+      },
+      {
+        "name": "draw",
+        "about": "three-view blueprint SVG of a script"
+      },
+      {
+        "name": "spec",
+        "about": "the Forma-Pipe language spec, its topics and its GBNF grammar"
+      },
+      {
+        "name": "version",
+        "about": "the Forma engine version"
+      },
+      {
+        "name": "print",
+        "about": "3D printing: DFM check and heatmap, orientation, slicer-ready export, printer profiles (forma-print)"
+      },
+      {
+        "name": "cad",
+        "about": "mechanical CAD: STEP import, CNC check, ISO fits, hardware, parameters, probing (forma-cad)"
+      },
+      {
+        "name": "server",
+        "about": "Forma HTTP service on this machine, in the foreground (forma-server)"
       }
     ],
     "signals": [
       {
-        "id": "changed",
+        "id": "model.changed",
         "type": "context"
-      },
-      {
-        "id": "poke",
-        "type": "run"
       }
     ]
   }

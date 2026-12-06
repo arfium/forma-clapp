@@ -31,8 +31,17 @@ DEPOT=pkg                # the assembled Clatch depot. NEVER dist/: that name be
                          # to the frontend bundle (src-tauri/tauri.conf.json's
                          # build.frontendDist), and the two used to delete each other.
 bin_src()      { printf '%s' "$ROOT/src-tauri/target/release/$CLI$EXE"; }
-build_binary() { tauri_build && assert_frontend_embedded "$(bin_src)"; }
-app_extras()   { :; }    # the template ships nothing beyond bin/ + assets/
+# Forma's own programs first (scripts/build-engine.sh), then the app.
+build_binary() { ENGINE="$("$ROOT/scripts/build-engine.sh")" && tauri_build && assert_frontend_embedded "$(bin_src)"; }
+# <depot>/engine/: the four programs the one-shot verbs run (src-tauri/src/depot.rs).
+app_extras() {
+  mkdir -p "$DIST/engine"
+  for b in forma forma-print forma-cad forma-server; do
+    cp "$ENGINE/$b$EXE" "$DIST/engine/$b$EXE"
+    [ -n "$EXE" ] || chmod +x "$DIST/engine/$b"
+  done
+  ok "engine/: forma, forma-print, forma-cad, forma-server"
+}
 
 # ── everything below this line is byte-identical in every forma ──────────────────
 

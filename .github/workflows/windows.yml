@@ -1,0 +1,175 @@
+# The Windows depot, built on Arfium's own Windows machine (the self-hosted `win-builder`).
+#
+# NOT RUN AUTOMATICALLY: there is no CI in this family. Start it by hand,
+#
+#   gh workflow run Windows -R <owner>/<repo> -f ref=stage
+#
+# `ref` is a branch, a tag or a FULL 40-character SHA: actions/checkout reads a short SHA
+# as a branch name and fails before building.
+#
+# and take the depot from the draft release it leaves:
+#
+#   gh release download windows-<sha9> -R <owner>/<repo>
+#   gh release delete   windows-<sha9> -R <owner>/<repo> -y
+# Publishing it stays a separate, deliberate step (`clappfather build`).
+#
+# This is a long-lived personal machine, so nothing here changes it: no Defender
+# exclusion, no `npm config set`, no global install.
+name: Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, tag or commit to build (default: the branch dispatched on)'
+        required: false
+
+permissions:
+  contents: write # the draft release that carries the .clapp
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  depot:
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 90
+    env:
+      # npm runs package.json scripts through cmd.exe on Windows, and cmd cannot run a .sh.
+      # The env form of `npm config set script-shell`: it lasts for this job, not the machine.
+      npm_config_script_shell: C:\Program Files\Git\bin\bash.exe
+    steps:
+      # The runner is a long-lived machine, not a throwaway image: say what it has, so a
+      # failure further down can be read against it.
+      - name: What this machine has
+        shell: cmd # PowerShell scripts are disabled on this machine, and pwsh is not installed
+        run: |
+          for %%c in (bash git node npm cargo rustc rustup go python 7z zip tar clatch gh) do @(echo --- %%c & where %%c 2>nul)
+          git --version & node --version & cargo --version & rustup show active-toolchain & go version
+          if exist "%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" "%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -all -products * -property displayName
+          wmic logicaldisk get caption,freespace 2>nul
+          echo PATH=%PATH%
+          exit /b 0
+
+      # Git for Windows is installed, but only its cmd\ is on PATH; bin\ holds the bash the
+      # scripts need. For this job only - the machine's PATH stays as it is.
+      - name: Put Git's bash on this job's PATH
+        shell: cmd
+        run: echo C:\Program Files\Git\bin>> "%GITHUB_PATH%"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref }}
+          submodules: recursive
+          # The workspace outlives the run: keep src-tauri/target, so a rebuild compiles
+          # what changed instead of all of Tauri. package.sh rebuilds pkg/ from nothing.
+          clean: false
+
+      # The family's Node, into the runner's tool cache only.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # MSVC, deliberately: that toolchain links the WebView2 loader STATICALLY, so the
+      # depot ships no DLLs. A `-gnu` host would need WebView2Loader.dll beside the exe and
+      # this depot ships none - so stop rather than build a binary that dies looking for it.
+      - name: Assert the Rust host toolchain is MSVC
+        shell: bash
+        run: |
+          set -eu
+          host=$(rustc -vV | sed -n 's/^host: //p')
+          echo "host: $host"
+          case "$host" in
+            *-msvc) ;;
+            *) echo "::error::$host links WebView2Loader.dll dynamically; this depot ships no DLLs"; exit 1 ;;
+          esac
+
+      - name: Install the frontend's dependencies
+        shell: bash
+        run: npm ci --no-audit --no-fund
+
+      - name: Build and assemble pkg/
+        shell: bash
+        run: bash scripts/package.sh
+
+      - name: Smoke-test the packaged binary
+        shell: bash
+        run: sh .github/smoke.sh
+
+      - name: Pack the .clapp
+        shell: bash
+        run: |
+          set -eu
+          id=$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync("clatch.json","utf8")).id)')
+          clapp="${id}-windows-x64.clapp"
+          rm -f "$clapp"
+          # A .clapp is a zip rooted at clatch.json. Git Bash has no `zip`, and its `tar` is
+          # GNU tar, which cannot write one; Windows' own bsdtar can, when told the format.
+          bsdtar="$(cygpath -u "$SYSTEMROOT")/System32/tar.exe"
+          ( cd pkg && "$bsdtar" --format zip -c -f "../$clapp" * )
+          "$bsdtar" -t -f "$clapp" | head -n 20
+          [ -s "$clapp" ] || { echo "::error::the .clapp is empty"; exit 1; }
+          sha256sum "$clapp" | tee "$clapp.sha256"
+          echo "CLAPP=$clapp" >> "$GITHUB_ENV"
+
+      # A draft release, not an artifact: artifacts count against the org's monthly Actions
+      # storage, which a free org runs out of (every Windows build failed at upload in
+      # November 2026); release files do not. A draft makes no tag and notifies nobody.
+      - name: Hand the .clapp over as a draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Inline, not a file in the repo: the workflow comes from the dispatched branch but the
+        # tree is inputs.ref, which may predate any such file. The owner then runs
+        #   gh release download windows-<sha9> -R <owner>/<repo>
+        #   gh release delete   windows-<sha9> -R <owner>/<repo> -y
+        run: |
+          node --input-type=module - "$CLAPP" "$CLAPP.sha256" <<'JS'
+          import fs from "node:fs";
+          import path from "node:path";
+          import { execFileSync } from "node:child_process";
+
+          const repo = process.env.GITHUB_REPOSITORY;
+          const token = process.env.GH_TOKEN;
+          const files = process.argv.slice(2);
+          if (!repo || !token || files.length === 0) throw new Error("needs GITHUB_REPOSITORY, GH_TOKEN and files");
+
+          // The commit that was BUILT (inputs.ref), not the one the workflow file came from.
+          const sha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+          const tag = `windows-${sha.slice(0, 9)}`;
+
+          async function gh(url, init = {}) {
+            const res = await fetch(url.startsWith("https:") ? url : `https://api.github.com/repos/${repo}${url}`, {
+              ...init,
+              headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", ...init.headers },
+            });
+            if (!res.ok) throw new Error(`${init.method ?? "GET"} ${url}: ${res.status} ${await res.text()}`);
+            return res.status === 204 ? null : res.json();
+          }
+
+          // A rebuild of the same commit replaces its draft rather than adding a second one.
+          for (const r of await gh("/releases?per_page=100")) {
+            if (r.draft && r.tag_name === tag) await gh(`/releases/${r.id}`, { method: "DELETE" });
+          }
+          const release = await gh("/releases", {
+            method: "POST",
+            body: JSON.stringify({
+              tag_name: tag,
+              target_commitish: sha,
+              name: tag,
+              draft: true,
+              body: "Windows depot for the owner to download. Never publish this draft: publishing makes a tag.",
+            }),
+          });
+          for (const file of files) {
+            const name = path.basename(file);
+            await gh(`https://uploads.github.com/repos/${repo}/releases/${release.id}/assets?name=${encodeURIComponent(name)}`, {
+              method: "POST",
+              headers: { "content-type": "application/octet-stream" },
+              body: fs.readFileSync(file),
+            });
+            console.log(`uploaded ${name}`);
+          }
+          console.log(`draft ${tag}: gh release download ${tag} -R ${repo}`);
+          JS

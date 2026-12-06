@@ -3,19 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>forma</title>
+    <title>Forma</title>
     <script>
       // Show a load or parse failure instead of a blank white window. Capture phase so a
       // 404 on a script or stylesheet is caught too.
+      // The window's last resort: a script that throws, or the app's own code that fails to
+      // load, replaces the window with the reason. A picture or video that fails to load is
+      // not that — the screen shows its fallback — so media elements are ignored here.
       window.addEventListener("error", function (e) {
+        var t = e && e.target;
+        if (t && t !== window && /^(IMG|VIDEO|AUDIO|SOURCE|PICTURE|TRACK)$/.test(t.tagName || "")) return;
         var r = document.getElementById("root");
-        var msg = e && e.target && e.target.src ? "failed to load " + e.target.src : (e && e.message) || String(e);
+        var msg = t && t !== window && (t.src || t.href) ? "failed to load " + (t.src || t.href) : (e && e.message) || String(e);
         if (r) r.innerHTML = '<pre style="padding:20px;color:#a00;white-space:pre-wrap;font:13px monospace">forma: ' + msg + "</pre>";
       }, true);
     </script>
   </head>
   <body>
-    <div id="root"><div style="padding:24px;font:15px -apple-system,sans-serif;color:#666">Loading forma…</div></div>
+    <div id="root"><div style="padding:24px;font:15px -apple-system,sans-serif;color:#666">Loading Forma…</div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

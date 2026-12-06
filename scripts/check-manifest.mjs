@@ -63,6 +63,17 @@ check(manifest.protocol === 2, "protocol must be 2 (the control-pipe major this 
 for (const f of ["id", "name", "description", "version"]) {
   check(typeof manifest[f] === "string" && manifest[f].length > 0, `clatch.json: ${f} is required`);
 }
+// The store text is read by a person deciding whether to install, not by an agent or a
+// developer: what it does for them, in plain words, short. How it is built is README's job.
+const STORE_WORDS = /\b(CLI|MCP|API|SDK|JSON|IPC|npm|Node|Rust|Tauri|runtime|binary|sidecar|socket|stdout|webview|pinned|command[ -]line|engine|mesh|B-rep|GLB|STEP|STL|OBJ|3MF|SVG|PNG|DFM|CSG|WASM|GPL)\b|\bv?\d+\.\d+(\.\d+)?\b/;
+for (const [f, max] of [["description", 90], ["about", 500]]) {
+  const text = manifest[f] ?? "";
+  check(text.length <= max, `clatch.json: ${f} is ${text.length} characters; keep it under ${max}`);
+  const word = text.match(STORE_WORDS);
+  check(!word, `clatch.json: ${f} says "${word?.[0]}" — say what it does for the person, not how it is built`);
+  const agents = (text.match(/\bagents?\b/gi) ?? []).length;
+  check(agents <= 1, `clatch.json: ${f} names the agent ${agents} times; the person is the subject, the agent the helper, named once at most`);
+}
 // The element's kind, in SHORT form (clappkit/docs/format.md § type): `clapp` for a
 // clapp:app, `cli` for a clapp:cli, and never `skill` — inside a clatch.json the `clapp:`
 // namespace is already implied. Optional, defaulting to `clapp`.
@@ -85,24 +96,18 @@ if (manifest.launch?.windows) {
   check(manifest.launch.windows.endsWith(".exe"), "launch.windows must name a .exe");
 }
 
-// ── 1b. every OS you list to build is one the release actually builds ────────────────
-// The launch keys are your build targets — one command per OS. Coverage across a release
-// is the asset grid (clappkit/docs/format.md § 10. Distribution), not this list; a target
-// with no depot surfaces only at install, in front of a user:
-// `no .clapp for linux-x64 in this release`. The release workflow's matrix is the list of
-// depots that will exist, so the two are checkable against each other right here.
+// ── 1b. every OS you list to build is one the family actually builds ─────────────────
+// The launch keys are your build targets — one command per OS. A target with no depot
+// surfaces only at install, in front of a user. macOS is built here (`npm run pack`);
+// Windows only where the win-builder workflow exists.
 //
 // Architecture is NOT in the manifest — the asset name is the only place it is decided —
 // so this compares operating systems and nothing else.
-const releaseYml = "\.github/workflows/release.yml";
-if (fs.existsSync(path.join(ROOT, releaseYml))) {
-  const shipped = new Set(
-    [...read(releaseYml).matchAll(/^\s*target:\s*(macos|windows|linux)-\w+/gm)].map((m) => m[1]),
-  );
-  for (const os of launchKeys) {
-    check(shipped.has(os), `clatch.json lists \`launch.${os}\`, which ${releaseYml} never builds ` +
-      "— drop the key or add the build");
-  }
+const windowsYml = ".github/workflows/windows.yml";
+const shipped = new Set(["macos", ...(fs.existsSync(path.join(ROOT, windowsYml)) ? ["windows"] : [])]);
+for (const os of launchKeys) {
+  check(shipped.has(os), `clatch.json lists \`launch.${os}\`, which nothing here builds ` +
+    `(macOS: npm run pack; Windows: ${windowsYml}) — drop the key or add the build`);
 }
 
 // ── 1c. the pictures the manifest declares are within the format's bounds ────────────
@@ -221,6 +226,53 @@ const emitted = new Set(
 for (const id of emitted) {
   check(declaredSignals.includes(id), `the code emits signal \`${id}\`, which clatch.json does not declare ` +
     "(clappkit refuses to send an undeclared signal, so it would silently never arrive)");
+}
+
+// ── 5. the vendored engine: pinned, untouched, and wholly reachable ─────────────────
+// forma/ is upstream's tree at one commit, merged in as a subtree (git merge -X
+// subtree=forma <commit>). package.json names that commit; the tree under forma/ must be
+// exactly that commit's tree, so no edit to upstream's files can slip in unnoticed.
+import { execFileSync } from "node:child_process";
+const pin = pkg.forma?.commit;
+check(/^[0-9a-f]{40}$/.test(pin ?? ""), "package.json: forma.commit must be the full sha of the vendored upstream commit");
+const git = (...args) => {
+  try { return execFileSync("git", ["-C", ROOT, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); }
+  catch { return null; }
+};
+if (pin && git("rev-parse", "--is-inside-work-tree") === "true") {
+  const want = git("rev-parse", `${pin}^{tree}`);
+  check(want !== null, `forma.commit ${pin.slice(0, 9)} is not in this repository — git fetch upstream`);
+  if (want) check(git("rev-parse", "HEAD:forma") === want,
+    `forma/ in HEAD is not upstream's tree at ${pin.slice(0, 9)} — merge upstream, never edit forma/`);
+  check(git("status", "--porcelain", "--", "forma") === "", "forma/ has local changes — upstream's files stay as upstream wrote them");
+}
+
+// Every verb Forma's programs answer, reachable from ours. Read from upstream's own
+// dispatch, so a verb upstream adds fails here until it is declared or documented.
+const upstreamArms = (rel) => {
+  const words = new Set();
+  for (const m of read(rel).matchAll(/^ {8}((?:"[^"]+"\s*\|\s*)*"[^"]+")\s*=>/gm)) {
+    for (const w of m[1].match(/"([^"]+)"/g)) if (!w.startsWith('"-')) words.add(w.slice(1, -1));
+  }
+  return [...words];
+};
+for (const verb of upstreamArms("forma/crates/forma-cli/src/main.rs")) {
+  check(declared.includes(verb), `upstream \`forma ${verb}\` is not a declared verb of this app`);
+}
+for (const [prog, ours] of [["forma-print", "print"], ["forma-cad", "cad"]]) {
+  const line = help.split("\n").find((l) => l.startsWith(`  ${cli} ${ours} `)) ?? "";
+  check(declared.includes(ours), `\`${cli} ${ours}\` (${prog}) is not declared`);
+  for (const sub of [...upstreamArms(`forma/crates/${prog}/src/main.rs`), "--mcp"]) {
+    check(line.includes(sub), `upstream \`${prog} ${sub}\` is missing from the \`${cli} ${ours}\` line of --help`);
+  }
+}
+// forma-mcp's tools, and the live verb each one is.
+const LIVE = { eval: "apply", inspect: "inspect", tx: "tx", export: "export" };
+const mcpSrc = read("forma/crates/forma-mcp/src/main.rs");
+const schema = mcpSrc.slice(mcpSrc.indexOf("fn tools_schema()"), mcpSrc.indexOf("fn collect_eval_out_paths"));
+for (const [, tool] of schema.matchAll(/^ {12}"name": "([a-z_]+)"/gm)) {
+  check(tool in LIVE, `upstream forma-mcp has a new tool \`${tool}\` — give it a live verb`);
+  if (tool in LIVE) check(declared.includes(LIVE[tool]), `forma-mcp \`${tool}\` has no live verb \`${cli} ${LIVE[tool]}\``);
 }
 
 // ── verdict ─────────────────────────────────────────────────────────────────────────

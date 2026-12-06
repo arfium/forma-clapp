@@ -19,6 +19,9 @@ PROBE=$(sed -n 's/^PROBE=\([A-Za-z0-9_-]*\).*/\1/p' scripts/verify.sh | head -n 
 
 "$BIN" --help | head -n 1
 
+# The window's last resort must not fire on a picture that fails to load.
+node scripts/test-window.mjs
+
 # No app is running here, so the probe MUST fail — but with the app's own sentence, which
 # is what proves the CLI role got as far as dialling its socket. Answering would mean the
 # verb never needed the other surface at all.

@@ -13,5 +13,6 @@ if [ -n "${TAURI_ENV_PLATFORM:-}" ] || [ -n "${CLAPP_FRONTEND_ONLY:-}" ]; then
   exec npm run --silent build:web
 fi
 
+"$ROOT/scripts/build-engine.sh" >/dev/null
 tauri_build
 printf '%s\n' "$ROOT/src-tauri/target/release/$(manifest connector.cli)$(exe_suffix)"
