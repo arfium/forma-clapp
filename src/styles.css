@@ -1,4 +1,4 @@
-/* Forma — a macOS window, in the family's vocabulary (recorder-clapp's, as accepted):
+/* Sculta — a macOS window, in the family's vocabulary (recorder-clapp's, as accepted):
  * the system font at 13/11, hairline separators, a source-list sidebar whose selection
  * wears the accent, bordered toolbar pills, a drawn pull-down. Light and dark are the
  * system's. The model is the only picture; nothing else is decorated. The toolbar is the
@@ -206,7 +206,7 @@ button { font: inherit; color: inherit; margin: 0; cursor: default; }
 .row__meta .warn { color: var(--warn); font-weight: 600; }
 .row[aria-current="true"] .row__meta .warn { color: var(--on-accent); }
 
-/* ── the stage: Forma's render, as large as the pane allows ────────────────────────── */
+/* ── the stage: Sculta's render, as large as the pane allows ────────────────────────── */
 
 .stage {
   position: relative;

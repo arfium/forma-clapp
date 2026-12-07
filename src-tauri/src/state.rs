@@ -78,7 +78,7 @@ impl AppState {
             // The window's first look, before any push has arrived.
             "state" => (self.snapshot(), Vec::new()),
             "status" => (self.status(), Vec::new()),
-            // One of forma-mcp's four tools, as the agent's live verbs and the window's
+            // One of sculta-mcp's four tools, as the agent's live verbs and the window's
             // Undo send it.
             "tool" => {
                 let name = req.get("name").and_then(Value::as_str).unwrap_or("");
@@ -92,7 +92,7 @@ impl AppState {
                 };
                 (self.answer(&out), emits)
             }
-            // A JSON-RPC request from `forma mcp`, answered as forma-mcp would answer it.
+            // A JSON-RPC request from `sculta mcp`, answered as sculta-mcp would answer it.
             "mcp" => {
                 let request = req.get("request").cloned().unwrap_or(Value::Null);
                 (self.mcp(&request, actor, cwd.as_deref()), Vec::new())
@@ -202,11 +202,11 @@ impl AppState {
         }]
     }
 
-    /// `forma status`: the model and how the person is looking at it.
+    /// `sculta status`: the model and how the person is looking at it.
     pub fn status(&self) -> Value {
         json!({
             "ok": true,
-            "forma": session::FORMA_VERSION,
+            "sculta": session::SCULTA_VERSION,
             "model": self.session.summary(),
             "file": self.file.as_ref().map(|f| f.to_string_lossy().into_owned()),
             "view": self.look.view,

@@ -1,20 +1,20 @@
-//! The live model: one Forma session, the one the window shows and the agent's live verbs
-//! drive. Its four tools are forma-mcp's own handler, compiled in from
-//! `forma/crates/forma-mcp/src/main.rs` (see build.rs), so `apply`, `inspect`, `tx` and
-//! `export` answer exactly what Forma's MCP server answers, byte for byte.
+//! The live model: one Sculta session, the one the window shows and the agent's live verbs
+//! drive. Its four tools are sculta-mcp's own handler, compiled in from
+//! `sculta/crates/sculta-mcp/src/main.rs` (see build.rs), so `apply`, `inspect`, `tx` and
+//! `export` answer exactly what Sculta's MCP server answers, byte for byte.
 //!
 //! Pure engine work and no I/O of its own beyond what a tool does (exporting is writing).
 
-use forma_core::Scene;
+use sculta_core::Scene;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-/// forma-mcp's `main.rs`, in a module of its own. Its items stay private to it; the three
+/// sculta-mcp's `main.rs`, in a module of its own. Its items stay private to it; the three
 /// `pub(crate)` functions at the bottom are the seam, and they can see the private
 /// handler because they live in the same module.
 #[allow(dead_code, unused_imports, clippy::all)]
 mod upstream {
-    include!(concat!(env!("OUT_DIR"), "/forma_mcp.rs"));
+    include!(concat!(env!("OUT_DIR"), "/sculta_mcp.rs"));
 
     /// One tool call, isolated from panics the way upstream's server isolates it.
     pub(crate) fn call(scene: &mut Scene, name: &str, args: &Value) -> super::Outcome {
@@ -44,13 +44,13 @@ mod upstream {
     }
 }
 
-/// The engine's version (forma/Cargo.toml), not this app's.
-pub const FORMA_VERSION: &str = env!("FORMA_VERSION");
+/// The engine's version (sculta/Cargo.toml), not this app's.
+pub const SCULTA_VERSION: &str = env!("SCULTA_VERSION");
 
 /// The tools that change the model. `inspect` never does; `export` only marks it synced.
 pub const MUTATING: [&str; 2] = ["eval", "tx"];
 
-/// Views the studio renderer knows (forma-core render.rs).
+/// Views the studio renderer knows (sculta-core render.rs).
 pub const VIEWS: [&str; 7] = ["quad", "iso", "front", "back", "right", "left", "top"];
 
 /// What one call produced: upstream's text, its error flag, and the MCP `content` blocks
@@ -97,7 +97,7 @@ impl Session {
 
     /// One MCP tool — `eval`, `inspect`, `tx` or `export` — with relative paths (in `out`,
     /// in `paths`, and in the script's own `import(...)`) read from `cwd`: the caller's
-    /// working directory, as they would be for `forma eval` run in that shell.
+    /// working directory, as they would be for `sculta eval` run in that shell.
     pub fn tool(&mut self, name: &str, args: &Value, cwd: Option<&Path>) -> Outcome {
         let out = in_dir(cwd, || upstream::call(&mut self.scene, name, args));
         if MUTATING.contains(&name) {
@@ -106,9 +106,9 @@ impl Session {
         out
     }
 
-    /// Replace the live model with a file: a Forma-Pipe script is evaluated in a fresh
+    /// Replace the live model with a file: a Sculta-Pipe script is evaluated in a fresh
     /// session by the same `eval` the agent uses; a mesh or STEP file is imported with
-    /// forma-cad's loader. The old model stays if the new one fails.
+    /// sculta-cad's loader. The old model stays if the new one fails.
     pub fn open(&mut self, path: &Path, cwd: Option<&Path>) -> Outcome {
         let path = match cwd {
             Some(dir) if path.is_relative() => dir.join(path),
@@ -116,7 +116,7 @@ impl Session {
         };
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
         let mut fresh = Scene::new();
-        let outcome = if ext == "forma" {
+        let outcome = if ext == "sculta" {
             let code = match std::fs::read_to_string(&path) {
                 Ok(c) => c,
                 Err(e) => return Outcome::err(format!("ERR: cannot read '{}': {e}", path.display())),
@@ -124,9 +124,9 @@ impl Session {
             let dir = path.parent().map(Path::to_path_buf);
             in_dir(cwd.or(dir.as_deref()), || upstream::call(&mut fresh, "eval", &json!({ "code": code })))
         } else if ["step", "stp", "glb", "obj", "stl"].contains(&ext.as_str()) {
-            match forma_cad::load_cad_path(&path) {
-                Ok(forma_cad::LoadedCadInput::Scene(s)) => fresh = s,
-                Ok(forma_cad::LoadedCadInput::Mesh(mesh)) => {
+            match sculta_cad::load_cad_path(&path) {
+                Ok(sculta_cad::LoadedCadInput::Scene(s)) => fresh = s,
+                Ok(sculta_cad::LoadedCadInput::Mesh(mesh)) => {
                     if let Err(e) = fresh.set_part(part_name(&path), mesh) {
                         return Outcome::err(format!("ERR: {e}"));
                     }
@@ -136,7 +136,7 @@ impl Session {
             Outcome::ok(fresh.observe(0.0, None).text)
         } else {
             return Outcome::err(format!(
-                "ERR: '{}' is not a model Forma opens (.forma, .step, .stp, .glb, .obj, .stl)",
+                "ERR: '{}' is not a model Sculta opens (.sculta, .step, .stp, .glb, .obj, .stl)",
                 path.display()
             ));
         };
@@ -228,7 +228,7 @@ pub fn rpc_local(method: &str) -> Option<Value> {
         "initialize" => Some(json!({
             "protocolVersion": "2024-11-05",
             "capabilities": { "tools": {} },
-            "serverInfo": { "name": "forma-mcp", "version": FORMA_VERSION }
+            "serverInfo": { "name": "sculta-mcp", "version": SCULTA_VERSION }
         })),
         "ping" => Some(json!({})),
         "tools/list" => Some(json!({ "tools": upstream::schema() })),
@@ -236,7 +236,7 @@ pub fn rpc_local(method: &str) -> Option<Value> {
     }
 }
 
-/// A name for an imported mesh: its file stem, made into a Forma identifier.
+/// A name for an imported mesh: its file stem, made into a Sculta identifier.
 fn part_name(path: &Path) -> String {
     let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("mesh");
     let mut name: String = stem.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
@@ -273,7 +273,7 @@ mod tests {
     }
 
     #[test]
-    fn eval_answers_what_forma_mcp_answers() {
+    fn eval_answers_what_sculta_mcp_answers() {
         let mut s = Session::new();
         let out = eval(&mut s, "plate = box(4, 2, 0.4)");
         assert!(!out.is_error, "{}", out.text);
@@ -331,7 +331,7 @@ mod tests {
 
     #[test]
     fn export_writes_into_the_callers_directory() {
-        let dir = std::env::temp_dir().join(format!("forma-clapp-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("sculta-clapp-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut s = Session::new();
         eval(&mut s, "a = box(1, 1, 1)");
@@ -343,10 +343,10 @@ mod tests {
 
     #[test]
     fn open_replaces_the_model_only_on_success() {
-        let dir = std::env::temp_dir().join(format!("forma-clapp-open-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("sculta-clapp-open-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let good = dir.join("good.forma");
-        let bad = dir.join("bad.forma");
+        let good = dir.join("good.sculta");
+        let bad = dir.join("bad.sculta");
         std::fs::write(&good, "g = box(1, 2, 3)\n").unwrap();
         std::fs::write(&bad, "x = nosuchop(1)\n").unwrap();
         let mut s = Session::new();

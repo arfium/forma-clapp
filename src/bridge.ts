@@ -7,7 +7,7 @@
 import { invoke } from "@tauri-apps/api/core";
 export { cmd, onState, useSnapshot } from "@clappkit";
 
-/** One part of the live model, with forma-core's invariants. */
+/** One part of the live model, with sculta-core's invariants. */
 export type Part = {
   name: string;
   verts: number;
@@ -28,7 +28,7 @@ export type Snapshot = {
   file: string | null;
   view: View;
   part: string | null;
-  /** Forma's studio render of what the person is looking at, base64 PNG; null when empty. */
+  /** Sculta's studio render of what the person is looking at, base64 PNG; null when empty. */
   frame: string | null;
   last: { by: "agent" | "person"; what: string; ok: boolean; line: string } | null;
 };

@@ -229,25 +229,25 @@ for (const id of emitted) {
 }
 
 // ── 5. the vendored engine: pinned, untouched, and wholly reachable ─────────────────
-// forma/ is upstream's tree at one commit, merged in as a subtree (git merge -X
-// subtree=forma <commit>). package.json names that commit; the tree under forma/ must be
+// sculta/ is upstream's tree at one commit, merged in as a subtree (git merge -X
+// subtree=sculta <commit>). package.json names that commit; the tree under sculta/ must be
 // exactly that commit's tree, so no edit to upstream's files can slip in unnoticed.
 import { execFileSync } from "node:child_process";
-const pin = pkg.forma?.commit;
-check(/^[0-9a-f]{40}$/.test(pin ?? ""), "package.json: forma.commit must be the full sha of the vendored upstream commit");
+const pin = pkg.sculta?.commit;
+check(/^[0-9a-f]{40}$/.test(pin ?? ""), "package.json: sculta.commit must be the full sha of the vendored upstream commit");
 const git = (...args) => {
   try { return execFileSync("git", ["-C", ROOT, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); }
   catch { return null; }
 };
 if (pin && git("rev-parse", "--is-inside-work-tree") === "true") {
   const want = git("rev-parse", `${pin}^{tree}`);
-  check(want !== null, `forma.commit ${pin.slice(0, 9)} is not in this repository — git fetch upstream`);
-  if (want) check(git("rev-parse", "HEAD:forma") === want,
-    `forma/ in HEAD is not upstream's tree at ${pin.slice(0, 9)} — merge upstream, never edit forma/`);
-  check(git("status", "--porcelain", "--", "forma") === "", "forma/ has local changes — upstream's files stay as upstream wrote them");
+  check(want !== null, `sculta.commit ${pin.slice(0, 9)} is not in this repository — git fetch upstream`);
+  if (want) check(git("rev-parse", "HEAD:sculta") === want,
+    `sculta/ in HEAD is not upstream's tree at ${pin.slice(0, 9)} — merge upstream, never edit sculta/`);
+  check(git("status", "--porcelain", "--", "sculta") === "", "sculta/ has local changes — upstream's files stay as upstream wrote them");
 }
 
-// Every verb Forma's programs answer, reachable from ours. Read from upstream's own
+// Every verb Sculta's programs answer, reachable from ours. Read from upstream's own
 // dispatch, so a verb upstream adds fails here until it is declared or documented.
 const upstreamArms = (rel) => {
   const words = new Set();
@@ -256,23 +256,23 @@ const upstreamArms = (rel) => {
   }
   return [...words];
 };
-for (const verb of upstreamArms("forma/crates/forma-cli/src/main.rs")) {
-  check(declared.includes(verb), `upstream \`forma ${verb}\` is not a declared verb of this app`);
+for (const verb of upstreamArms("sculta/crates/sculta-cli/src/main.rs")) {
+  check(declared.includes(verb), `upstream \`sculta ${verb}\` is not a declared verb of this app`);
 }
-for (const [prog, ours] of [["forma-print", "print"], ["forma-cad", "cad"]]) {
+for (const [prog, ours] of [["sculta-print", "print"], ["sculta-cad", "cad"]]) {
   const line = help.split("\n").find((l) => l.startsWith(`  ${cli} ${ours} `)) ?? "";
   check(declared.includes(ours), `\`${cli} ${ours}\` (${prog}) is not declared`);
-  for (const sub of [...upstreamArms(`forma/crates/${prog}/src/main.rs`), "--mcp"]) {
+  for (const sub of [...upstreamArms(`sculta/crates/${prog}/src/main.rs`), "--mcp"]) {
     check(line.includes(sub), `upstream \`${prog} ${sub}\` is missing from the \`${cli} ${ours}\` line of --help`);
   }
 }
-// forma-mcp's tools, and the live verb each one is.
+// sculta-mcp's tools, and the live verb each one is.
 const LIVE = { eval: "apply", inspect: "inspect", tx: "tx", export: "export" };
-const mcpSrc = read("forma/crates/forma-mcp/src/main.rs");
+const mcpSrc = read("sculta/crates/sculta-mcp/src/main.rs");
 const schema = mcpSrc.slice(mcpSrc.indexOf("fn tools_schema()"), mcpSrc.indexOf("fn collect_eval_out_paths"));
 for (const [, tool] of schema.matchAll(/^ {12}"name": "([a-z_]+)"/gm)) {
-  check(tool in LIVE, `upstream forma-mcp has a new tool \`${tool}\` — give it a live verb`);
-  if (tool in LIVE) check(declared.includes(LIVE[tool]), `forma-mcp \`${tool}\` has no live verb \`${cli} ${LIVE[tool]}\``);
+  check(tool in LIVE, `upstream sculta-mcp has a new tool \`${tool}\` — give it a live verb`);
+  if (tool in LIVE) check(declared.includes(LIVE[tool]), `sculta-mcp \`${tool}\` has no live verb \`${cli} ${LIVE[tool]}\``);
 }
 
 // ── verdict ─────────────────────────────────────────────────────────────────────────

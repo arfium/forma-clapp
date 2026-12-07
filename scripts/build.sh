@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # `npm run build` — build the SHIPPABLE binary. The word "build" means the same thing
-# in every forma: run this and the release binary is current, with the frontend
+# in every clapp: run this and the release binary is current, with the frontend
 # EMBEDDED (not fetched from a dev URL). It prints that binary's path.
 #
 # RE-ENTRANCY: tauri.conf.json's beforeBuildCommand calls back into npm. Two markers say

@@ -1,9 +1,9 @@
 #!/usr/bin/env sh
-# Shared helpers for this forma's scripts. SOURCED, never executed:
+# Shared helpers for this clapp's scripts. SOURCED, never executed:
 #
 #   . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/lib.sh"
 #
-# This file is BYTE-IDENTICAL in every forma (template, chess, clock, telegram,
+# This file is BYTE-IDENTICAL in every clapp (template, chess, clock, telegram,
 # whatsapp). Fix it in one repo, copy it to the others — never fork it.
 #
 # Identity is read from clatch.json rather than being sed-substituted into the
@@ -24,7 +24,7 @@ fail() { printf '\n✗ FAIL — %s\n' "$1" >&2; exit 1; }
 
 # ── the manifest is the source of truth ─────────────────────────────────────────
 # Print one dotted path out of clatch.json (`manifest connector.cli`). node is used
-# rather than jq or python3 because every forma already needs node for its frontend,
+# rather than jq or python3 because every clapp already needs node for its frontend,
 # on every OS including Windows — jq is not installed by default anywhere and
 # python3 is absent on a stock Windows box.
 manifest() {
@@ -74,8 +74,8 @@ manifest_path() { # <manifest> <cliBin|launch|icon> <os>
 # the POSIX one (`bin/chess`). Windows will not execute an extensionless image, and
 # Clatch's check_files() hard-errors ("declared CLI binary not found in the package")
 # on both `clatch validate` and `clatch install`, so a Windows depot built from the
-# repo manifest verbatim cannot be installed at all. A `.forma` is already per-OS-arch
-# (<id>-<os>-<arch>.forma), so rewriting the DEPOT copy is the honest fix. The repo
+# repo manifest verbatim cannot be installed at all. A `.clapp` is already per-OS-arch
+# (<id>-<os>-<arch>.clapp), so rewriting the DEPOT copy is the honest fix. The repo
 # copy stays POSIX — do not "fix" it there.
 install_manifest() { # <src> <dst> <cliBin> [launch-os] [launch-path]
   node -e '
@@ -87,7 +87,7 @@ install_manifest() { # <src> <dst> <cliBin> [launch-os] [launch-path]
     // and the CLI path move with it — they are two roles of the one executable.
     // A depot is one platform, so its manifest carries exactly ONE launch OS key: the one
     // this depot runs on. Keep that entry (rewritten for the .app bundle when a path is
-    // given) plus args, and drop every other OS key so the .forma names only its platform.
+    // given) plus args, and drop every other OS key so the .clapp names only its platform.
     if (m.launch) {
       const only = os || { darwin: "macos", win32: "windows", linux: "linux" }[process.platform];
       m.launch = Object.assign(
@@ -123,7 +123,7 @@ unixpath() {
 
 # ── the clatch CLI ──────────────────────────────────────────────────────────────
 # $CLATCH_BIN wins, then PATH, then the sibling checkout every dev here has
-# (clapps/<app>-forma/../../clatch). Prints the path; returns 1 when there is none,
+# (clapps/<app>-clapp/../../clatch). Prints the path; returns 1 when there is none,
 # so callers can decide whether that is a skip or a failure.
 find_clatch() {
   if [ -n "${CLATCH_BIN:-}" ] && [ -x "$CLATCH_BIN" ]; then printf '%s' "$CLATCH_BIN"; return 0; fi
@@ -188,16 +188,16 @@ macos_app_bundle() { # <dist> <cli> <display-name> <id> <version> <src-icon-png>
 
   # The .icns carries the SAME inset the running app applies, so the icon does not change
   # size the moment the process sets its own (clappkit::dock_icon — one implementation).
-  # Built OUTSIDE the depot: a stray work file under $_d would be packed into the .forma.
+  # Built OUTSIDE the depot: a stray work file under $_d would be packed into the .clapp.
   # The directory must be named `<something>.iconset` — iconutil rejects any other name.
-  _work="${TMPDIR:-/tmp}/forma-icon-$$"; rm -rf "$_work"; mkdir -p "$_work"
+  _work="${TMPDIR:-/tmp}/clapp-icon-$$"; rm -rf "$_work"; mkdir -p "$_work"
   _pad="$_work/dock.png"
   # Run clappkit's dock-icon through THE APP's manifest so the vendor [patch] applies —
   # clappkit alone pins clatch over ssh://, which a CI runner has no key for. No silent
   # full-bleed fallback: it shipped a Dock icon that towered over its neighbours on
   # exactly the machines nobody was watching.
   # The committed inset beside icon.png is the normal path — no tool, no key, works on
-  # every runner (maps-forma's scripts/make-ico.py shows how to generate it). The
+  # every runner (maps-clapp's scripts/make-ico.py shows how to generate it). The
   # dock-icon binaries stay as dev fallbacks; silently shipping full-bleed never happens.
   if [ -f "$ROOT/assets/icon-dock.png" ]; then
     cp "$ROOT/assets/icon-dock.png" "$_pad"

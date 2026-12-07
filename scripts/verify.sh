@@ -1,10 +1,10 @@
 #!/usr/bin/env sh
-# Does this forma actually work? build → package → `clatch validate` → prove the GUI
+# Does this clapp actually work? build → package → `clatch validate` → prove the GUI
 # process and the agent CLI round-trip over the app's private socket. One command, one
 # PASS/FAIL. Run it before every commit.
 #
 # The round-trip runs THE BINARY FROM THE DEPOT, not the one in target/release, so
-# what is tested is exactly what ships — including, for a forma that vendors a runtime,
+# what is tested is exactly what ships — including, for a clapp that vendors a runtime,
 # that the vendored runtime is found where the app looks for it.
 #
 # It needs a desktop session (a GUI window has to come up), so it is a local dev gate,
@@ -12,12 +12,12 @@
 set -eu
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/lib.sh"
 
-# ── this forma ──────────────────────────────────────────────────────────────────
+# ── this clapp ──────────────────────────────────────────────────────────────────
 PROBE=status           # a DECLARED, read-only verb — the round-trip probe
 QUIT=close             # the DECLARED verb that ends the app
 
 # Real work through the depot's binary, in a workdir and a HOME of its own (so the app's
-# socket, ~/.forma/forma.sock, is not the person's): Forma's one-shot programs, then the
+# socket, ~/.sculta/sculta.sock, is not the person's): Sculta's one-shot programs, then the
 # live model with its window. /tmp, not $TMPDIR: a unix socket path has ~104 bytes.
 app_checks() {
   W="$(mktemp -d /tmp/fv.XXXXXX)"
@@ -32,27 +32,27 @@ $(sed 's/^/      /' "$W/out")"; }
   }
   has() { [ -s "$W/$1" ] || fail "$2 did not write $1"; }
 
-  step "Forma's own programs, through the depot"
+  step "Sculta's own programs, through the depot"
   expect 0 "version" version
-  grep -q '^forma ' "$W/out" || fail "\`$CLI version\` is not the engine's"
+  grep -q '^sculta ' "$W/out" || fail "\`$CLI version\` is not the engine's"
   expect 0 "spec" spec --topic deform
   expect 0 "grammar" spec --gbnf
-  cat > "$W/flange.forma" <<'FORMA'
+  cat > "$W/flange.sculta" <<'SCULTA'
 flange = box(4, 2, 0.4)
   | cut(cyl(0.5, 1))
   | cut(cyl(0.25, 1), at=[(-1.4,-0.5,0), (-1.4,0.5,0), (1.4,-0.5,0), (1.4,0.5,0)])
-FORMA
-  expect 0 "eval" eval --strict --critique --out flange.glb --render flange.png --draw flange.svg flange.forma
+SCULTA
+  expect 0 "eval" eval --strict --critique --out flange.glb --render flange.png --draw flange.svg flange.sculta
   has flange.glb eval; has flange.png eval; has flange.svg eval
-  expect 0 "eval to STEP" eval --out flange.step flange.forma
+  expect 0 "eval to STEP" eval --out flange.step flange.sculta
   has flange.step eval
-  expect 0 "lint" lint --json flange.forma
-  expect 0 "render" render --view iso --size 256 --out iso.png flange.forma
+  expect 0 "lint" lint --json flange.sculta
+  expect 0 "render" render --view iso --size 256 --out iso.png flange.sculta
   has iso.png render
-  expect 0 "draw" draw --out blueprint.svg flange.forma
+  expect 0 "draw" draw --out blueprint.svg flange.sculta
   expect 0 "inspect a mesh" inspect flange.glb
   grep -q '^OK' "$W/out" || fail "\`$CLI inspect flange.glb\` printed no OK line"
-  expect 2 "a bad flag (upstream's usage exit)" eval --no-such-flag flange.forma
+  expect 2 "a bad flag (upstream's usage exit)" eval --no-such-flag flange.sculta
   expect 0 "print profiles" print profiles --json
   expect 0 "print export" print export flange.glb --out flange.3mf
   has flange.3mf "print export"
@@ -90,7 +90,7 @@ pin = cyl(2, 10, z0=5)'
   rm -rf "$W"
 }
 
-# ── everything below this line is byte-identical in every forma ──────────────────
+# ── everything below this line is byte-identical in every clapp ──────────────────
 
 CLI="$(manifest connector.cli)" || fail "clatch.json: connector.cli is missing"
 # For `app_checks` to use. The round-trip below does NOT need it: the depot manifest
@@ -109,7 +109,7 @@ BIN="$DIST/$(manifest_path "$DIST/clatch.json" cliBin "$(host_os)")"
 
 app_checks
 
-# 2. the conformance oracle: does the depot satisfy the Forma Protocol?
+# 2. the conformance oracle: does the depot satisfy the Clapp Protocol?
 step "clatch validate"
 if CLATCH="$(find_clatch)"; then
   "$CLATCH" validate "$DIST" >&2 || fail "clatch validate rejected the depot"

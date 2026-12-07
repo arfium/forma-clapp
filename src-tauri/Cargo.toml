@@ -1,13 +1,13 @@
 [package]
-name = "forma"
+name = "sculta"
 version = "0.1.0"
 edition = "2021"
-description = "Forma as a clapp: the live model in a window, and Forma's whole command line for agents."
-# Forma is GPL-3.0-or-later and is linked in, so the app is too.
+description = "Sculta as a clapp: the live model in a window, and Sculta's whole command line for agents."
+# Sculta is GPL-3.0-or-later and is linked in, so the app is too.
 license = "GPL-3.0-or-later"
 
 [[bin]]
-name = "forma"
+name = "sculta"
 path = "src/main.rs"
 
 [build-dependencies]
@@ -22,11 +22,11 @@ tauri-plugin-dialog = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "io-std", "sync", "time"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# The vendored engine (forma/, pinned in package.json). The live model is forma-core's
-# Scene driven by forma-lang; forma-cad opens STEP and meshes into it.
-forma-core = { path = "../forma/crates/forma-core" }
-forma-lang = { path = "../forma/crates/forma-lang" }
-forma-cad = { path = "../forma/crates/forma-cad" }
+# The vendored engine (sculta/, pinned in package.json). The live model is sculta-core's
+# Scene driven by sculta-lang; sculta-cad opens STEP and meshes into it.
+sculta-core = { path = "../sculta/crates/sculta-core" }
+sculta-lang = { path = "../sculta/crates/sculta-lang" }
+sculta-cad = { path = "../sculta/crates/sculta-cad" }
 
 [profile.release]
 strip = true

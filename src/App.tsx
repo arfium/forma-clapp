@@ -1,4 +1,4 @@
-// The window: the live model, drawn by Forma's own studio renderer, and the few things a
+// The window: the live model, drawn by Sculta's own studio renderer, and the few things a
 // person does to it — open a file, undo a step, export, look at one part or another view.
 // Every value comes from the pushed snapshot; nothing about the model is kept here, so
 // the window can never disagree with what the agent is told.

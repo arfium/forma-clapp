@@ -4,6 +4,6 @@
 # name one path in both worlds.
 set -eu
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-BIN="$ROOT/src-tauri/target/release/forma"
+BIN="$ROOT/src-tauri/target/release/sculta"
 [ -x "$BIN" ] || (cd "$ROOT" && npm run --silent build >/dev/null)
 exec "$BIN" "$@"

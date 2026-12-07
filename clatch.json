@@ -1,10 +1,10 @@
 {
   "manifestVersion": 1,
   "type": "clapp",
-  "id": "com.arfium.forma",
-  "name": "Forma",
+  "id": "com.arfium.sculta",
+  "name": "Sculta",
   "description": "Design 3D parts and objects, watch them take shape, and save them for printing.",
-  "about": "Make 3D models of parts, brackets, gears and enclosures, and watch each one take shape in the window as it is built. Look at it from every side, pick out a single part, undo a step, and save the result for a 3D printer, for other design software or as a picture. Your agent does the modelling beside you and checks that every part is solid and ready to print, and you see each change as it lands. It all works offline, with no account. Built from the open-source Forma; not made by its authors.",
+  "about": "Make 3D models of parts, brackets, gears and enclosures, and watch each one take shape in the window as it is built. Look at it from every side, pick out a single part, undo a step, and save the result for a 3D printer, for other design software or as a picture. Your agent does the modelling beside you and checks that every part is solid and ready to print, and you see each change as it lands. It all works offline, with no account. Built from the open-source Sculta; not made by its authors.",
   "tags": [
     "creative",
     "design",
@@ -16,15 +16,15 @@
   "icon": "assets/icon.png",
   "banner": "assets/banner.png",
   "launch": {
-    "macos": "bin/forma",
-    "windows": "bin/forma.exe",
+    "macos": "bin/sculta",
+    "windows": "bin/sculta.exe",
     "args": [
       "app"
     ]
   },
   "connector": {
-    "cli": "forma",
-    "cliBin": "bin/forma",
+    "cli": "sculta",
+    "cliBin": "bin/sculta",
     "commands": [
       {
         "name": "open",
@@ -32,7 +32,7 @@
       },
       {
         "name": "apply",
-        "about": "run Forma-Pipe code on the live model in the window (forma-mcp eval), with optional exports"
+        "about": "run Sculta-Pipe code on the live model in the window (sculta-mcp eval), with optional exports"
       },
       {
         "name": "inspect",
@@ -56,15 +56,15 @@
       },
       {
         "name": "focus",
-        "about": "bring the Forma window to the front"
+        "about": "bring the Sculta window to the front"
       },
       {
         "name": "close",
-        "about": "quit the Forma app"
+        "about": "quit the Sculta app"
       },
       {
         "name": "eval",
-        "about": "build a Forma-Pipe script one-shot and export, render or draw it, without the window"
+        "about": "build a Sculta-Pipe script one-shot and export, render or draw it, without the window"
       },
       {
         "name": "lint",
@@ -80,23 +80,23 @@
       },
       {
         "name": "spec",
-        "about": "the Forma-Pipe language spec, its topics and its GBNF grammar"
+        "about": "the Sculta-Pipe language spec, its topics and its GBNF grammar"
       },
       {
         "name": "version",
-        "about": "the Forma engine version"
+        "about": "the Sculta engine version"
       },
       {
         "name": "print",
-        "about": "3D printing: DFM check and heatmap, orientation, slicer-ready export, printer profiles (forma-print)"
+        "about": "3D printing: DFM check and heatmap, orientation, slicer-ready export, printer profiles (sculta-print)"
       },
       {
         "name": "cad",
-        "about": "mechanical CAD: STEP import, CNC check, ISO fits, hardware, parameters, probing (forma-cad)"
+        "about": "mechanical CAD: STEP import, CNC check, ISO fits, hardware, parameters, probing (sculta-cad)"
       },
       {
         "name": "server",
-        "about": "Forma HTTP service on this machine, in the foreground (forma-server)"
+        "about": "Sculta HTTP service on this machine, in the foreground (sculta-server)"
       }
     ],
     "signals": [

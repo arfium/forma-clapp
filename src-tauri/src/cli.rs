@@ -1,9 +1,9 @@
-//! The agent's CLI. `forma help` is its whole manual: this app's part, then the engine
+//! The agent's CLI. `sculta help` is its whole manual: this app's part, then the engine
 //! programs' own usage, printed by the programs themselves so it cannot go stale.
 //!
-//! Two families. The live verbs drive the model the window shows, through forma-mcp's own
-//! four tools (session.rs). The one-shot verbs are Forma's own command lines — forma,
-//! forma-print, forma-cad, forma-server — run untouched, with or without the window.
+//! Two families. The live verbs drive the model the window shows, through sculta-mcp's own
+//! four tools (session.rs). The one-shot verbs are Sculta's own command lines — sculta,
+//! sculta-print, sculta-cad, sculta-server — run untouched, with or without the window.
 
 use crate::{depot, os, session, APP_ID, CLI};
 use serde_json::{json, Value};
@@ -12,58 +12,58 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-const HELP: &str = r#"forma - Forma, a pure-Rust 3D modelling engine (solids, booleans, CAD and print export), as a
+const HELP: &str = r#"sculta - Sculta, a pure-Rust 3D modelling engine (solids, booleans, CAD and print export), as a
 desktop app.
 
-You model in Forma-Pipe, a small declarative language. `forma spec` prints it — read it first;
-`forma spec --topic deform|curves|uv|normals|remesh|scene` adds one topic. The person watches the
-LIVE MODEL in the Forma window, and every change you make with the live verbs appears there.
+You model in Sculta-Pipe, a small declarative language. `sculta spec` prints it — read it first;
+`sculta spec --topic deform|curves|uv|normals|remesh|scene` adds one topic. The person watches the
+LIVE MODEL in the Sculta window, and every change you make with the live verbs appears there.
 
 The live model (shared with the window; parts, scalar variables and checkpoints persist between calls):
-  forma open [file]             open the window (started if needed); with a .forma script or a
+  sculta open [file]            open the window (started if needed); with a .sculta script or a
                                 .step/.stp/.glb/.obj/.stl file, make that the live model
-  forma apply <code|file|->     run Forma-Pipe on the live model (forma-mcp's `eval`). Strict by
+  sculta apply <code|file|->    run Sculta-Pipe on the live model (sculta-mcp's `eval`). Strict by
                                 default: a non-manifold result is rolled back. Lints itself.
            [--no-strict] [-o|--out PATH]... [--scene] [--part NAME] [--view VIEW] [--size PX] [--json]
                                 --out exports or renders after the build (.png .glb .step .3mf
                                 .stl .obj .svg .blend); --scene takes every part, not just the last
-  forma inspect [--part NAME | --lint | --topic TOPIC] [--json]
+  sculta inspect [--part NAME | --lint | --topic TOPIC] [--json]
                                 the live model's invariants; one part's CAD facts (planes, bores,
                                 symmetry, wall thickness); the full lint and contact graph; a topic
-  forma inspect <mesh.glb|.obj|.stl> [--unit U] [--yup|--no-yup] [--json]
-                                given a file: Forma's own mesh inspector, without the window
-  forma tx checkpoint|rollback|undo|reset [tag] [--json]
+  sculta inspect <mesh.glb|.obj|.stl> [--unit U] [--yup|--no-yup] [--json]
+                                given a file: Sculta's own mesh inspector, without the window
+  sculta tx checkpoint|rollback|undo|reset [tag] [--json]
                                 snapshots of the live model (apply already rolls back failures)
-  forma export <path>... [--scene] [--part NAME] [--view VIEW] [--size PX] [--json]
+  sculta export <path>... [--scene] [--part NAME] [--view VIEW] [--size PX] [--json]
                                 write the live model: .glb .step .3mf .stl .obj .svg .blend .png
-  forma status [--json]         the live model (parts, unit, revision, sync) and the view and part
+  sculta status [--json]        the live model (parts, unit, revision, sync) and the view and part
                                 the person is looking at; does not start the app (exit 1 if down)
-  forma mcp                     a stdio MCP server — forma-mcp's eval, inspect, tx and export — on
+  sculta mcp                    a stdio MCP server — sculta-mcp's eval, inspect, tx and export — on
                                 the live model, for an MCP client
-  forma focus                   bring the window to the front
-  forma close                   quit the app
+  sculta focus                  bring the window to the front
+  sculta close                  quit the app
 
-Forma's own command line, one-shot and without the window — upstream's flags and exit codes:
-  forma eval [file|-] [--scene] [--out FILE] [--render PNG] [--draw SVG] [--critique] [--json] …
+Sculta's own command line, one-shot and without the window — upstream's flags and exit codes:
+  sculta eval [file|-] [--scene] [--out FILE] [--render PNG] [--draw SVG] [--critique] [--profile P] [--json] …
                                 build a script from scratch and write what it asks for
-  forma lint [file|-] [--contact-tolerance LEN] [--report-disjoint] [--json] …
+  sculta lint [file|-] [--profile general|mechanical|print] [--contact-tolerance LEN] [--report-disjoint] [--json] …
                                 geometric lint and assembly contact graph of a script
-  forma render --out PNG [--scene] [--view VIEW] [--size PX] [file|-]
+  sculta render --out PNG [--scene] [--view VIEW] [--size PX] [file|-]
                                 studio preview of a script, no GPU
-  forma draw --out SVG [--scene] [file|-]
+  sculta draw --out SVG [--scene] [file|-]
                                 three-view dimensioned blueprint of a script
-  forma spec [--topic TOPIC] [--gbnf] [--dialect pipe|compact]
-                                the Forma-Pipe spec; --gbnf is its grammar for constrained decoding
-  forma version                 the engine's version
-  forma print check|orient|export|profiles|version|--mcp …
-                                3D printing (forma-print): DFM audit and heatmap, orientation,
+  sculta spec [--topic TOPIC] [--gbnf] [--dialect pipe|compact]
+                                the Sculta-Pipe spec; --gbnf is its grammar for constrained decoding
+  sculta version                the engine's version
+  sculta print check|orient|export|profiles|version|--mcp …
+                                3D printing (sculta-print): DFM audit and heatmap, orientation,
                                 slicer-ready .3mf/.step, printer and material profiles
-  forma cad inspect-step|import-step|cnc-check|fit|hardware|params|probe|--mcp …
-                                mechanical CAD (forma-cad): STEP import, CNC machinability, ISO 286
+  sculta cad inspect-step|import-step|cnc-check|fit|hardware|params|probe|--mcp …
+                                mechanical CAD (sculta-cad): STEP import, CNC machinability, ISO 286
                                 fits, metric hardware, parametric sliders, surface probing
-  forma server [--bind 127.0.0.1:8080] [--workers N]
-                                Forma's HTTP service (forma-server), in the foreground until stopped
-  forma help                    this help, then each engine program's own usage
+  sculta server [--bind 127.0.0.1:8080] [--workers N]
+                                Sculta's HTTP service (sculta-server), in the foreground until stopped
+  sculta help                   this help, then each engine program's own usage
 
 Exit codes, as upstream's: 0 ok, 1 script, I/O or export error, 2 bad usage, 3 the strict
 manifold check failed. Paths in a live call (--out, export, import("…") in code) are read from
@@ -97,10 +97,10 @@ pub async fn run(args: Vec<String>) -> ! {
             let _ = clappkit::ipc::request(CLI, &json!({ "cmd": "quit" })).await;
             std::process::exit(0)
         }
-        "eval" | "lint" | "render" | "draw" | "spec" | "version" => engine("forma", &args),
-        "print" => engine("forma-print", rest),
-        "cad" => engine("forma-cad", rest),
-        "server" => engine("forma-server", rest),
+        "eval" | "lint" | "render" | "draw" | "spec" | "version" => engine("sculta", &args),
+        "print" => engine("sculta-print", rest),
+        "cad" => engine("sculta-cad", rest),
+        "server" => engine("sculta-server", rest),
         other => usage(&format!("unknown command: {other} (try: {CLI} help)")),
     }
 }
@@ -117,7 +117,7 @@ fn help() -> ! {
     std::process::exit(0)
 }
 
-/// Replace this process with one of Forma's programs. Nothing is parsed, added or removed.
+/// Replace this process with one of Sculta's programs. Nothing is parsed, added or removed.
 fn engine(name: &str, args: &[String]) -> ! {
     let path = depot::engine(name).unwrap_or_else(|e| fail(&e));
     let mut cmd = Command::new(path);
@@ -182,7 +182,7 @@ fn parse(rest: &[String], verb: &str, allowed: &[&str]) -> (Flags, Vec<String>) 
     (f, pos)
 }
 
-/// `part`, `scene`, `view` and `size`, as forma-mcp's `eval` and `export` take them.
+/// `part`, `scene`, `view` and `size`, as sculta-mcp's `eval` and `export` take them.
 fn output_args(args: &mut Value, f: &Flags) {
     if f.scene {
         args["scene"] = json!(true);
@@ -233,7 +233,7 @@ async fn inspect(args: &[String]) -> ! {
         match rest[i].as_str() {
             "--unit" | "-u" | "--part" | "--topic" => i += 2,
             a if a.starts_with('-') => i += 1,
-            _ => engine("forma", args),
+            _ => engine("sculta", args),
         }
     }
     let (f, _) = parse(rest, "inspect", &["--json", "--part", "--lint", "--topic"]);
@@ -272,7 +272,7 @@ async fn export(rest: &[String]) -> ! {
     live("export", a, f.json).await
 }
 
-/// One of forma-mcp's tools on the live model, printed the way upstream's CLI prints: the
+/// One of sculta-mcp's tools on the live model, printed the way upstream's CLI prints: the
 /// text on stdout, an error's on stderr, and its exit code.
 async fn live(tool: &str, args: Value, as_json: bool) -> ! {
     ensure_app().await;
@@ -288,7 +288,7 @@ async fn live(tool: &str, args: Value, as_json: bool) -> ! {
     }
     let code = if !is_err {
         0
-    } else if forma_lang::is_invariant_violation_err(text) {
+    } else if sculta_lang::is_invariant_violation_err(text) {
         3
     } else {
         1
@@ -351,8 +351,8 @@ fn print_status(v: &Value, as_json: bool) {
     let m = &v["model"];
     let parts = m["parts"].as_array().cloned().unwrap_or_default();
     println!(
-        "forma {} · live model r{} · {} part{} · unit {}",
-        v["forma"].as_str().unwrap_or("?"),
+        "sculta {} · live model r{} · {} part{} · unit {}",
+        v["sculta"].as_str().unwrap_or("?"),
         m["revision"],
         parts.len(),
         if parts.len() == 1 { "" } else { "s" },
@@ -385,7 +385,7 @@ fn print_status(v: &Value, as_json: bool) {
     }
 }
 
-/// `forma mcp`: forma-mcp's stdio JSON-RPC, one request per line, on the live model.
+/// `sculta mcp`: sculta-mcp's stdio JSON-RPC, one request per line, on the live model.
 /// `initialize`, `ping` and `tools/list` are answered here; each `tools/call` goes to the
 /// window's session, which is started on the first one.
 async fn mcp() -> ! {
@@ -434,7 +434,7 @@ async fn mcp() -> ! {
 
 // ── the app ─────────────────────────────────────────────────────────────────────────
 
-/// Start the window if it is not running. `forma app` with no Clatch identity asks Clatch
+/// Start the window if it is not running. `sculta app` with no Clatch identity asks Clatch
 /// to run the installed app (protocol.md § 1, the relaunch path), so this works from any
 /// shell; with CLATCH_STANDALONE set it simply starts.
 async fn ensure_app() {

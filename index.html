@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Forma</title>
+    <title>Sculta</title>
     <script>
       // Show a load or parse failure instead of a blank white window. Capture phase so a
       // 404 on a script or stylesheet is caught too.
@@ -15,12 +15,12 @@
         if (t && t !== window && /^(IMG|VIDEO|AUDIO|SOURCE|PICTURE|TRACK)$/.test(t.tagName || "")) return;
         var r = document.getElementById("root");
         var msg = t && t !== window && (t.src || t.href) ? "failed to load " + (t.src || t.href) : (e && e.message) || String(e);
-        if (r) r.innerHTML = '<pre style="padding:20px;color:#a00;white-space:pre-wrap;font:13px monospace">forma: ' + msg + "</pre>";
+        if (r) r.innerHTML = '<pre style="padding:20px;color:#a00;white-space:pre-wrap;font:13px monospace">sculta: ' + msg + "</pre>";
       }, true);
     </script>
   </head>
   <body>
-    <div id="root"><div style="padding:24px;font:15px -apple-system,sans-serif;color:#666">Loading Forma…</div></div>
+    <div id="root"><div style="padding:24px;font:15px -apple-system,sans-serif;color:#666">Loading Sculta…</div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,20 +1,20 @@
 # The Windows depot, built on a GitHub-hosted runner (windows-latest).
 #
-# forma-clapp is public, and Arfium's own win-builder serves private repositories only, so
+# sculta-clapp is public, and Arfium's own win-builder serves private repositories only, so
 # this one file differs from the family's: a fresh GitHub machine, free for a public
 # repository, with Rust and Node installed here rather than found on the machine.
 #
 # NOT RUN AUTOMATICALLY: there is no CI in this family. Start it by hand,
 #
-#   gh workflow run Windows -R arfium/forma-clapp --ref stage -f ref=stage
+#   gh workflow run Windows -R arfium/sculta-clapp --ref stage -f ref=stage
 #
 # `ref` is a branch, a tag or a FULL 40-character SHA: actions/checkout reads a short SHA
 # as a branch name and fails before building.
 #
 # and take the depot from the draft release it leaves:
 #
-#   gh release download windows-<sha9> -R arfium/forma-clapp
-#   gh release delete   windows-<sha9> -R arfium/forma-clapp -y
+#   gh release download windows-<sha9> -R arfium/sculta-clapp
+#   gh release delete   windows-<sha9> -R arfium/sculta-clapp -y
 # Publishing it stays a separate, deliberate step (`clappfather build`).
 name: Windows
 

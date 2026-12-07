@@ -1,27 +1,27 @@
-//! Where Forma's own programs are. The one-shot verbs run them untouched, so every flag,
+//! Where Sculta's own programs are. The one-shot verbs run them untouched, so every flag,
 //! message and exit code an agent gets is upstream's.
 //!
 //! ```text
 //! <depot>/clatch.json
-//! <depot>/bin/Forma.app/Contents/MacOS/forma     this binary (bin/forma.exe on Windows)
-//! <depot>/engine/forma                           upstream forma-cli
-//! <depot>/engine/forma-print                     upstream forma-print
-//! <depot>/engine/forma-cad                       upstream forma-cad
-//! <depot>/engine/forma-server                    upstream forma-server
+//! <depot>/bin/Sculta.app/Contents/MacOS/sculta     this binary (bin/sculta.exe on Windows)
+//! <depot>/engine/sculta                           upstream sculta-cli
+//! <depot>/engine/sculta-print                     upstream sculta-print
+//! <depot>/engine/sculta-cad                       upstream sculta-cad
+//! <depot>/engine/sculta-server                    upstream sculta-server
 //! ```
 //!
-//! All four are built from `forma/` with upstream's own lockfile and `static-release`
+//! All four are built from `sculta/` with upstream's own lockfile and `static-release`
 //! profile (scripts/build-engine.sh). An executable carries the host's suffix on Windows.
 
 use std::path::PathBuf;
 
 /// The engine programs, by the name upstream gives each binary.
-pub const ENGINE: [&str; 4] = ["forma", "forma-print", "forma-cad", "forma-server"];
+pub const ENGINE: [&str; 4] = ["sculta", "sculta-print", "sculta-cad", "sculta-server"];
 
-/// The depot's root. `FORMA_CLAPP_DEPOT` points a development build at an assembled
+/// The depot's root. `SCULTA_CLAPP_DEPOT` points a development build at an assembled
 /// `pkg/`; an installed copy finds its own.
 pub fn root() -> PathBuf {
-    if let Some(dir) = std::env::var_os("FORMA_CLAPP_DEPOT").filter(|d| !d.is_empty()) {
+    if let Some(dir) = std::env::var_os("SCULTA_CLAPP_DEPOT").filter(|d| !d.is_empty()) {
         return PathBuf::from(dir);
     }
     clappkit::paths::install_root()

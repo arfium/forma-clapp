@@ -1,72 +1,72 @@
-# AGENTS.md — Forma as a clapp
+# AGENTS.md — Sculta as a clapp
 
-You are a coding agent in **forma-clapp**: [Forma](https://github.com/wrong-nebula/forma)
+You are a coding agent in **sculta-clapp**: [Sculta](https://github.com/wrong-nebula/sculta)
 (remote `upstream`, push disabled), a pure-Rust 3D modelling engine, run as a Clatch
 desktop app. The window shows the live model; the agent's CLI reaches every capability
-Forma has. Built on the [template](https://github.com/arfium/template-clapp) and the
-[`clappkit`](clappkit/README.md) submodule. (`CLAUDE.md` points here. `forma/AGENTS.md` is
-upstream's and says how to *use* Forma; it is not about this repo.)
+Sculta has. Built on the [template](https://github.com/arfium/template-clapp) and the
+[`clappkit`](clappkit/README.md) submodule. (`CLAUDE.md` points here. `sculta/AGENTS.md` is
+upstream's and says how to *use* Sculta; it is not about this repo.)
 
 ## Orient
 
 ```text
-agent ─ forma open|apply|inspect|tx|export|status|mcp ─▶ ~/.forma/forma.sock ─▶ the app
-          the app: one forma-core Scene + forma-mcp's own handle_tool_call ─▶ the window's render
-agent ─ forma eval|lint|render|draw|inspect <file>|spec|version ─▶ exec <depot>/engine/forma
-agent ─ forma print … · cad … · server … ─▶ exec engine/forma-print · forma-cad · forma-server
+agent ─ sculta open|apply|inspect|tx|export|status|mcp ─▶ ~/.sculta/sculta.sock ─▶ the app
+          the app: one sculta-core Scene + sculta-mcp's own handle_tool_call ─▶ the window's render
+agent ─ sculta eval|lint|render|draw|inspect <file>|spec|version ─▶ exec <depot>/engine/sculta
+agent ─ sculta print … · cad … · server … ─▶ exec engine/sculta-print · sculta-cad · sculta-server
 ```
 
 | path | what it is |
 |---|---|
-| `forma/` | upstream's tree, verbatim, at `package.json` `forma.commit`. Never edit it |
-| `src-tauri/build.rs` | copies forma-mcp's `main.rs` into OUT_DIR without its `//!` lines and tests, and asserts the handler's signature |
+| `sculta/` | upstream's tree, verbatim, at `package.json` `sculta.commit`. Never edit it |
+| `src-tauri/build.rs` | copies sculta-mcp's `main.rs` into OUT_DIR without its `//!` lines and tests, and asserts the handler's signature |
 | `src-tauri/src/session.rs` | the live model: that file `include!`d in a module, plus open, the window's frame (from `&Scene`, never marking it rendered) and the person's export (on a clone) |
 | `src-tauri/src/state.rs` | the app's state: the session, how the person looks at it, the one signal — pure, tested |
 | `src-tauri/src/cli.rs` | the verbs and `HELP`, the agent's manual |
 | `src-tauri/src/depot.rs` · `os.rs` | where the engine programs are · exec and detach, the only OS code |
 | `src/` | the window; `bridge.ts` is its only seam |
-| `scripts/build-engine.sh` | upstream's four programs from `forma/`: `--locked`, `static-release` |
+| `scripts/build-engine.sh` | upstream's four programs from `sculta/`: `--locked`, `static-release` |
 
 ## Commands
 
 | | |
 |---|---|
-| `npm run verify` | **the gate**: engine → app → `pkg/` → Forma's programs and the live model run for real (own HOME, socket under `/tmp`) → `clatch validate` → round-trip. Opens the window |
-| `npm run check` | manifest ⇄ code, store text, `forma/` = the pinned tree, every upstream verb and MCP tool reachable |
+| `npm run verify` | **the gate**: engine → app → `pkg/` → Sculta's programs and the live model run for real (own HOME, socket under `/tmp`) → `clatch validate` → round-trip. Opens the window |
+| `npm run check` | manifest ⇄ code, store text, `sculta/` = the pinned tree, every upstream verb and MCP tool reachable |
 | `npm test` · `npm run typecheck` | Rust tests (the MCP handler runs in them) and the window's error guard · TypeScript |
 | `npm run engine` · `npm run build` | the four engine programs · engine + app |
 | `npm run pack` | the macOS `.clapp` and its `.sha256` |
-| `gh workflow run Windows -R arfium/forma-clapp --ref stage -f ref=stage` | the Windows `.clapp`, on GitHub's `windows-latest` (this repo is public; win-builder serves private ones). It lands in a draft release: download it, check the sha256, delete the draft. Run it once; a failure goes to the master with its log |
+| `gh workflow run Windows -R arfium/sculta-clapp --ref stage -f ref=stage` | the Windows `.clapp`, on GitHub's `windows-latest` (this repo is public; win-builder serves private ones). It lands in a draft release: download it, check the sha256, delete the draft. Run it once; a failure goes to the master with its log |
 
 One Cargo target, `src-tauri/target`: the engine builds there too (`static-release/`), and a
 dev binary in `target/release` finds it there. Develop against a depot with
-`FORMA_CLAPP_DEPOT=pkg`.
+`SCULTA_CLAPP_DEPOT=pkg`.
 
 ## Follow upstream
 
-Every work turn starts with `git fetch upstream`. Forma moves fast and tags rarely; follow
+Every work turn starts with `git fetch upstream`. Sculta moves fast and tags rarely; follow
 `main` when it moves, a release tag when there is one.
 
-1. `git merge -X subtree=forma <commit>` on `dev`; set `forma.commit` in `package.json`.
-   `npm run check` fails until the two agree and `forma/` has no local edits.
-2. `cargo test` — build.rs refuses a forma-mcp whose `handle_tool_call`, `tools_schema` or
-   `tool_call_content` moved. Follow it in `session.rs`; never patch `forma/`.
-3. `npm run check` names every new upstream verb (forma-cli's dispatch), forma-print or
-   forma-cad subcommand, and forma-mcp tool. Declare it in `clatch.json`, document it in
+1. `git merge -X subtree=sculta <commit>` on `dev`; set `sculta.commit` in `package.json`.
+   `npm run check` fails until the two agree and `sculta/` has no local edits.
+2. `cargo test` — build.rs refuses a sculta-mcp whose `handle_tool_call`, `tools_schema` or
+   `tool_call_content` moved. Follow it in `session.rs`; never patch `sculta/`.
+3. `npm run check` names every new upstream verb (sculta-cli's dispatch), sculta-print or
+   sculta-cad subcommand, and sculta-mcp tool. Declare it in `clatch.json`, document it in
    `HELP` and README, give an MCP tool its live verb. A new engine program goes in
    `depot::ENGINE`, `build-engine.sh` and `package.sh`.
-4. Update the Forma version in `THIRD_PARTY_NOTICES.md`, bump the app, `npm run verify`.
+4. Update the Sculta version in `THIRD_PARTY_NOTICES.md`, bump the app, `npm run verify`.
 
 ## Rules
 
 - **Only the person's edit signals.** `model.changed` (context) is raised when the person
   opens a file or undoes in the window; never for an agent's call (`state.rs` holds it in a
-  test). Every CLI request carries an `agent` field, `CLATCH_AGENT_ID` or `forma`.
-- **The live verbs say what forma-mcp says.** Text, errors and `sync:` are upstream's;
+  test). Every CLI request carries an `agent` field, `CLATCH_AGENT_ID` or `sculta`.
+- **The live verbs say what sculta-mcp says.** Text, errors and `sync:` are upstream's;
   this app only adds `open`, `status`, the window and the person's export.
 - **The engine resolves paths against the process cwd.** `session::in_dir` moves it under
   one lock for the call; nothing else in the app may open a relative path.
-- A reply is one IPC frame (1 MiB): `forma mcp` drops inline PNGs past 900 KiB, with a note.
+- A reply is one IPC frame (1 MiB): `sculta mcp` drops inline PNGs past 900 KiB, with a note.
 - Never `cargo build --release` on its own: `npm run build`. rustls, never native-tls.
   `pkg/` and `*.clapp` are derived and never committed.
 - No artwork has been chosen: `assets/` holds the template's placeholders until Berkin

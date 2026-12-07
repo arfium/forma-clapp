@@ -21,7 +21,7 @@ pub type Shared = Arc<Mutex<AppState>>;
 const ICON_PNG: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/icon.png"));
 
 /// What File ▸ Open reads and File ▸ Export writes (session.rs, upstream's exporters).
-const OPENS: [&str; 6] = ["forma", "step", "stp", "glb", "obj", "stl"];
+const OPENS: [&str; 6] = ["sculta", "step", "stp", "glb", "obj", "stl"];
 const EXPORTS: [&str; 8] = ["glb", "step", "3mf", "stl", "obj", "svg", "png", "blend"];
 
 pub fn run() {
@@ -50,7 +50,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![run_cmd, asset, open_file, export_file])
         .run(tauri::generate_context!())
-        .expect("error while running forma");
+        .expect("error while running sculta");
 }
 
 #[tauri::command]

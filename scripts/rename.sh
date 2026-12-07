@@ -29,7 +29,7 @@ printf %s "$ID" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' && ! printf %s "$ID" |
   || die "id must be reverse-DNS safe, no '..' (e.g. com.acme.notes): got '$ID'"
 
 # The manifest is the single source of identity — there is no second copy in the code.
-[ -f clatch.json ] || die "clatch.json not found — run this from a forma"
+[ -f clatch.json ] || die "clatch.json not found — run this from a clapp"
 OLDCLI="$(sed -n 's/.*"cli": *"\([a-z0-9]*\)".*/\1/p' clatch.json | head -1)"
 OLDID="$(sed -n 's/.*"id": *"\([A-Za-z0-9._-]*\)".*/\1/p' clatch.json | head -1)"
 OLDNAME="$(sed -n 's/.*"name": *"\([^"]*\)".*/\1/p' clatch.json | head -1)"
@@ -46,14 +46,14 @@ FILES="clatch.json package.json src-tauri/Cargo.toml src-tauri/tauri.conf.json b
 FILES="$FILES $(find src-tauri/src src scripts -type f \( -name '*.rs' -o -name '*.ts' -o -name '*.tsx' -o -name '*.sh' \))"
 
 # The manifest is held out of the CLI-word pass and set field by field below. This
-# template's own cli is `forma`, so a blind s/\bclapp\b/$CLI/g over clatch.json also
-# rewrote `"type": "forma"` — the element's KIND, which is `forma` for every forma:app and
+# template's own cli is `clapp`, so a blind s/\bclapp\b/$CLI/g over clatch.json also
+# rewrote `"type": "clapp"` — the element's KIND, which is `clapp` for every clapp:app and
 # has nothing to do with what the CLI is called — into `"type": "notes"`. Every fork ever
 # made shipped an invalid type, and no gate caught it until one was added (2026-08-30).
 CODE="$(printf '%s\n' $FILES | grep -v '^clatch\.json$' | tr '\n' ' ')"
 
 # Order matters: the id contains the old cli, so replace it first; then the
-# display name (capitalized, may sit inside "FormaDev"); then the cli word.
+# display name (capitalized, may sit inside "ClappDev"); then the cli word.
 perl -pi -e "s/\Q$OLDID\E/$ID/g"     $FILES
 perl -pi -e "s/\Q$OLDNAME\E/$NAME/g" $FILES
 perl -pi -e "s/\b\Q$OLDCLI\E\b/$CLI/g" $CODE

@@ -13,7 +13,7 @@
 #
 #   clatch validate "$(npm run -s package)"
 #
-# The script is identical in shape in every forma: one small per-app header block,
+# The script is identical in shape in every clapp: one small per-app header block,
 # then a body that is byte-identical everywhere. Fix a bug once, copy it four times.
 #
 # CROSS-PLATFORM. Written for macOS, Linux, and Windows under Git Bash / MSYS2 — the
@@ -26,24 +26,24 @@
 set -eu
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/lib.sh"
 
-# ── this forma ──────────────────────────────────────────────────────────────────
+# ── this clapp ──────────────────────────────────────────────────────────────────
 DEPOT=pkg                # the assembled Clatch depot. NEVER dist/: that name belongs
                          # to the frontend bundle (src-tauri/tauri.conf.json's
                          # build.frontendDist), and the two used to delete each other.
 bin_src()      { printf '%s' "$ROOT/src-tauri/target/release/$CLI$EXE"; }
-# Forma's own programs first (scripts/build-engine.sh), then the app.
+# Sculta's own programs first (scripts/build-engine.sh), then the app.
 build_binary() { ENGINE="$("$ROOT/scripts/build-engine.sh")" && tauri_build && assert_frontend_embedded "$(bin_src)"; }
 # <depot>/engine/: the four programs the one-shot verbs run (src-tauri/src/depot.rs).
 app_extras() {
   mkdir -p "$DIST/engine"
-  for b in forma forma-print forma-cad forma-server; do
+  for b in sculta sculta-print sculta-cad sculta-server; do
     cp "$ENGINE/$b$EXE" "$DIST/engine/$b$EXE"
     [ -n "$EXE" ] || chmod +x "$DIST/engine/$b"
   done
-  ok "engine/: forma, forma-print, forma-cad, forma-server"
+  ok "engine/: sculta, sculta-print, sculta-cad, sculta-server"
 }
 
-# ── everything below this line is byte-identical in every forma ──────────────────
+# ── everything below this line is byte-identical in every clapp ──────────────────
 
 OS="$(host_os)"
 EXE="$(exe_suffix)"
