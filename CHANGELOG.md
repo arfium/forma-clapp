@@ -3,7 +3,7 @@
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre-1.0, so a minor bump may
 break: SemVer 0.x rules. One entry per published version; the Forma inside each is named.
 
-## [Unreleased] — 0.1.0
+## [0.1.0] - 2026-12-07
 
 ### Added
 - Forma (wrong-nebula/forma `089f2df`, engine 0.4.5 with forma-cad) as a Clatch app.
