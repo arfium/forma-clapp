@@ -12,6 +12,7 @@ mod cli;
 mod depot;
 mod os;
 mod session;
+mod stage;
 mod state;
 
 const APP_ID: &str = "com.arfium.sculta";

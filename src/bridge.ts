@@ -19,6 +19,8 @@ export type Part = {
   size: [number, number, number];
 };
 
+export type Picture = { caption: string | null; png: string };
+
 export type View = "quad" | "iso" | "front" | "back" | "right" | "left" | "top";
 
 export type Snapshot = {
@@ -28,9 +30,12 @@ export type Snapshot = {
   file: string | null;
   view: View;
   part: string | null;
-  /** Sculta's studio render of what the person is looking at, base64 PNG; null when empty. */
-  frame: string | null;
-  last: { by: "agent" | "person"; what: string; ok: boolean; line: string } | null;
+  /** What the person is looking at, cut out of Sculta's studio render: one picture, or the
+   *  four captioned views of the four-view sheet. Base64 PNG, transparent around the model;
+   *  empty when there is nothing to draw. */
+  frames: Picture[];
+  /** The last thing that happened: `sentence` for the person, `line` is upstream's own. */
+  last: { by: "agent" | "person"; what: string; ok: boolean; sentence: string; line: string } | null;
 };
 
 export type Req =
@@ -43,7 +48,7 @@ export const EMPTY: Snapshot = {
   file: null,
   view: "iso",
   part: null,
-  frame: null,
+  frames: [],
   last: null,
 };
 

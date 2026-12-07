@@ -31,17 +31,28 @@ impl Default for Look {
     }
 }
 
-/// The last thing that happened to the model, for the window's status bar.
+/// The last thing that happened to the model, for the window's status bar: a sentence for
+/// the person, and upstream's own first line kept for whoever hovers over it.
 #[derive(Clone, Debug)]
 struct Activity {
     by: Actor,
+    /// The agent's id, to name it once Clatch has said who it is.
+    agent: Option<String>,
     what: String,
     ok: bool,
+    said: Said,
     line: String,
 }
 
-/// The largest frame the window may ask for, in device pixels. The renderer is CPU-only.
-const MAX_FRAME: usize = 1600;
+/// What the status bar says. `Did` follows a subject ("You", "Claude"); `Plain` stands alone.
+#[derive(Clone, Debug, PartialEq)]
+enum Said {
+    Did(String),
+    Plain(String),
+}
+
+/// The largest frame the window may ask for, in device pixels — upstream's own ceiling.
+const MAX_FRAME: usize = 2048;
 /// A JSON-RPC answer is one IPC frame (1 MiB); PNGs past this budget are left as files.
 const MCP_BUDGET: usize = 900 * 1024;
 
@@ -83,8 +94,9 @@ impl AppState {
             "tool" => {
                 let name = req.get("name").and_then(Value::as_str).unwrap_or("");
                 let args = req.get("args").cloned().unwrap_or_else(|| json!({}));
+                let before = self.session.part_names();
                 let out = self.session.tool(name, &args, cwd.as_deref());
-                self.note(actor, name, &out);
+                self.note(actor, &caller, name, &args, &before, &out);
                 let emits = if session::MUTATING.contains(&name) && !out.is_error {
                     self.changed(actor, name, None)
                 } else {
@@ -95,14 +107,15 @@ impl AppState {
             // A JSON-RPC request from `sculta mcp`, answered as sculta-mcp would answer it.
             "mcp" => {
                 let request = req.get("request").cloned().unwrap_or(Value::Null);
-                (self.mcp(&request, actor, cwd.as_deref()), Vec::new())
+                (self.mcp(&request, actor, &caller, cwd.as_deref()), Vec::new())
             }
             "load" => {
                 let Some(path) = req.get("path").and_then(Value::as_str) else {
                     return (refused("load needs a path"), Vec::new());
                 };
+                let before = self.session.part_names();
                 let out = self.session.open(Path::new(path), cwd.as_deref());
-                self.note(actor, "open", &out);
+                self.note(actor, &caller, "open", &json!({ "path": path }), &before, &out);
                 let mut emits = Vec::new();
                 if !out.is_error {
                     let full = match &cwd {
@@ -136,9 +149,19 @@ impl AppState {
                 let Some(path) = req.get("path").and_then(Value::as_str) else {
                     return (refused("save needs a path"), Vec::new());
                 };
+                let parts = self.session.part_names();
+                let args = json!({ "paths": [path] });
                 match self.session.export_copy(Path::new(path)) {
-                    Ok(text) => (json!({ "ok": true, "text": text }), Vec::new()),
-                    Err(text) => (json!({ "ok": false, "error": text }), Vec::new()),
+                    Ok(text) => {
+                        let out = session::Outcome::ok(text.clone());
+                        self.note(Actor::Person, &None, "save", &args, &parts, &out);
+                        (json!({ "ok": true, "text": text }), Vec::new())
+                    }
+                    Err(text) => {
+                        let out = session::Outcome::err(text.clone());
+                        self.note(Actor::Person, &None, "save", &args, &parts, &out);
+                        (json!({ "ok": false, "error": text }), Vec::new())
+                    }
                 }
             }
             other => (refused(&format!("unknown command: {other}")), Vec::new()),
@@ -151,7 +174,7 @@ impl AppState {
         json!({ "ok": true, "isError": out.is_error, "text": out.text, "revision": self.session.revision() })
     }
 
-    fn mcp(&mut self, request: &Value, actor: Actor, cwd: Option<&Path>) -> Value {
+    fn mcp(&mut self, request: &Value, actor: Actor, caller: &Option<String>, cwd: Option<&Path>) -> Value {
         let id = request.get("id").cloned().unwrap_or(Value::Null);
         let method = request.get("method").and_then(Value::as_str).unwrap_or("");
         let result = match method {
@@ -159,8 +182,9 @@ impl AppState {
                 let params = request.get("params").cloned().unwrap_or_else(|| json!({}));
                 let name = params.get("name").and_then(Value::as_str).unwrap_or("");
                 let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+                let before = self.session.part_names();
                 let out = self.session.tool(name, &args, cwd);
-                self.note(actor, name, &out);
+                self.note(actor, caller, name, &args, &before, &out);
                 json!({ "content": fit(out.content), "isError": out.is_error })
             }
             m => match session::rpc_local(m) {
@@ -174,9 +198,10 @@ impl AppState {
         json!({ "jsonrpc": "2.0", "id": id, "result": result })
     }
 
-    fn note(&mut self, by: Actor, what: &str, out: &session::Outcome) {
+    fn note(&mut self, by: Actor, agent: &Option<String>, what: &str, args: &Value, before: &[String], out: &session::Outcome) {
         let line = out.text.lines().next().unwrap_or("").to_string();
-        self.last = Some(Activity { by, what: what.into(), ok: !out.is_error, line });
+        let said = said(what, !out.is_error, args, before, &self.session.part_names());
+        self.last = Some(Activity { by, agent: agent.clone(), what: what.into(), ok: !out.is_error, said, line });
         // A part the person was looking at may be gone now.
         if let Some(p) = &self.look.part {
             if !self.session.part_names().contains(p) {
@@ -223,15 +248,104 @@ impl AppState {
             "file": self.file.as_ref().map(|f| f.to_string_lossy().into_owned()),
             "view": look.view,
             "part": look.part,
-            "frame": frame,
+            "frames": frame.unwrap_or_else(|| json!([])),
             "last": self.last.as_ref().map(|a| json!({
                 "by": if a.by == Actor::Agent { "agent" } else { "person" },
                 "what": a.what, "ok": a.ok, "line": a.line,
+                "sentence": self.sentence(a),
             })),
             "agents": self.agents.iter().map(|a| json!({
                 "id": a.id, "name": a.name, "avatar": a.avatar,
             })).collect::<Vec<_>>(),
         }))
+    }
+}
+
+impl AppState {
+    /// The status bar's sentence, with the agent named the way Clatch names it.
+    fn sentence(&self, a: &Activity) -> String {
+        match &a.said {
+            Said::Plain(s) => s.clone(),
+            Said::Did(s) => {
+                let who = match a.by {
+                    Actor::Person => "You".to_string(),
+                    Actor::Agent => a
+                        .agent
+                        .as_ref()
+                        .and_then(|id| self.agents.iter().find(|r| &r.id == id))
+                        .map(|r| r.name.clone())
+                        .filter(|n| !n.trim().is_empty())
+                        .unwrap_or_else(|| "Your agent".into()),
+                };
+                format!("{who} {s}.")
+            }
+        }
+    }
+}
+
+/// What happened, in words a person reads at a glance. Upstream's line says it for the
+/// agent; this says it for the person watching the window.
+fn said(what: &str, ok: bool, args: &Value, before: &[String], after: &[String]) -> Said {
+    let quote = |n: &str| format!("\u{201c}{n}\u{201d}");
+    let files = |key: &str| -> Vec<String> {
+        let names = match args.get(key) {
+            Some(Value::Array(a)) => a.iter().filter_map(Value::as_str).map(String::from).collect(),
+            Some(Value::String(s)) => vec![s.clone()],
+            _ => Vec::new(),
+        };
+        names.iter().map(|p| Path::new(p).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_else(|| p.clone())).collect()
+    };
+    let list = |names: &[String]| match names {
+        [] => "a file".to_string(),
+        [one] => one.clone(),
+        [a, b] => format!("{a} and {b}"),
+        more => format!("{} files", more.len()),
+    };
+    let parts = |n: usize| if n == 1 { "1 part".to_string() } else { format!("{n} parts") };
+    let tag = args.get("tag").and_then(Value::as_str);
+    match (what, ok) {
+        ("eval", true) => {
+            let added: Vec<&String> = after.iter().filter(|p| !before.contains(p)).collect();
+            let removed: Vec<&String> = before.iter().filter(|p| !after.contains(p)).collect();
+            Said::Did(match (added.as_slice(), removed.as_slice()) {
+                ([], []) => "changed the model".into(),
+                ([one], []) => format!("added {}", quote(one)),
+                (a, []) => format!("added {}", parts(a.len())),
+                ([], [one]) => format!("removed {}", quote(one)),
+                ([], r) => format!("removed {}", parts(r.len())),
+                _ => "reshaped the model".into(),
+            })
+        }
+        ("eval", false) => Said::Plain("The last change didn\u{2019}t work, so the model was left as it was.".into()),
+        ("tx", true) => Said::Did(match args.get("action").and_then(Value::as_str).unwrap_or("") {
+            "undo" => "undid the last change".into(),
+            "rollback" => match tag {
+                Some(t) => format!("went back to {}", quote(t)),
+                None => "went back to the last checkpoint".into(),
+            },
+            "checkpoint" => match tag {
+                Some(t) => format!("saved this version as {}", quote(t)),
+                None => "saved this version as a checkpoint".into(),
+            },
+            "reset" => "cleared the model".into(),
+            _ => "changed the model".into(),
+        }),
+        ("tx", false) => Said::Plain(match args.get("action").and_then(Value::as_str) {
+            Some("undo") => "There is nothing to undo.".into(),
+            Some("rollback") => "There is no checkpoint to go back to.".into(),
+            _ => "That step didn\u{2019}t work; the model is unchanged.".into(),
+        }),
+        ("export" | "save", true) => Said::Did(format!("saved the model as {}", list(&files("paths")))),
+        ("export" | "save", false) => Said::Plain(format!("Saving {} didn\u{2019}t work.", list(&files("paths")))),
+        ("inspect", true) => Said::Did("checked the model".into()),
+        ("inspect", false) => Said::Plain("Checking the model didn\u{2019}t work.".into()),
+        ("open", true) => Said::Did(format!("opened {}", list(&files("path")))),
+        ("open", false) => Said::Plain(format!(
+            "{} couldn\u{2019}t be opened. Sculta opens .sculta, .step, .stp, .glb, .obj and .stl files.",
+            list(&files("path"))
+        )),
+        (_, true) => Said::Did("changed the model".into()),
+        (_, false) => Said::Plain("That didn\u{2019}t work; the model is unchanged.".into()),
     }
 }
 
@@ -260,6 +374,38 @@ mod tests {
     }
 
     /// The rule that keeps an agent from waking itself: only the person's edit signals.
+    #[test]
+    fn the_status_bar_says_what_happened_in_words() {
+        let mut s = AppState::new();
+        let line = |s: &mut AppState| s.snapshot()["last"]["sentence"].as_str().unwrap_or("").to_string();
+        tool(&mut s, "eval", json!({ "code": "bracket = box(1, 1, 1)" }), Some("1001"));
+        assert_eq!(line(&mut s), "Your agent added \u{201c}bracket\u{201d}.");
+        s.set_agents(vec![AgentRow { id: "1001".into(), name: "Claude".into(), backend: None, model: None, avatar: None }]);
+        assert_eq!(line(&mut s), "Claude added \u{201c}bracket\u{201d}.");
+        tool(&mut s, "eval", json!({ "code": "a = box(1, 1, 1, at=(3, 0, 0))\nb = box(1, 1, 1, at=(6, 0, 0))" }), Some("1001"));
+        assert_eq!(line(&mut s), "Claude added 2 parts.");
+        tool(&mut s, "eval", json!({ "code": "c = nosuchop()" }), Some("1001"));
+        assert_eq!(line(&mut s), "The last change didn\u{2019}t work, so the model was left as it was.");
+        tool(&mut s, "tx", json!({ "action": "undo" }), None);
+        assert_eq!(line(&mut s), "You undid the last change.");
+        tool(&mut s, "export", json!({ "paths": ["/tmp/x/part.step"] }), Some("1001"));
+        assert!(line(&mut s).starts_with("Claude saved the model as part.step") || line(&mut s).starts_with("Saving part.step"));
+        // Upstream's own line stays, for hovering.
+        assert!(!s.snapshot()["last"]["line"].as_str().unwrap_or("").is_empty());
+    }
+
+    #[test]
+    fn the_window_gets_pictures_not_a_studio_square() {
+        let mut s = AppState::new();
+        assert_eq!(s.snapshot()["frames"], json!([]));
+        tool(&mut s, "eval", json!({ "code": "a = box(1, 1, 1)" }), Some("1001"));
+        assert_eq!(s.snapshot()["frames"].as_array().map(Vec::len), Some(1));
+        s.handle(&json!({ "cmd": "look", "view": "quad" }), None);
+        let frames = s.snapshot()["frames"].clone();
+        let captions: Vec<&str> = frames.as_array().unwrap().iter().filter_map(|f| f["caption"].as_str()).collect();
+        assert_eq!(captions, ["Front", "Right", "Top", "Iso"]);
+    }
+
     #[test]
     fn only_the_persons_edit_signals() {
         let mut s = AppState::new();

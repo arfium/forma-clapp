@@ -14,7 +14,7 @@
   "version": "0.1.0",
   "protocol": 2,
   "icon": "assets/icon.png",
-  "banner": "assets/banner.png",
+  "banner": "assets/banner.jpg",
   "launch": {
     "macos": "bin/sculta",
     "windows": "bin/sculta.exe",

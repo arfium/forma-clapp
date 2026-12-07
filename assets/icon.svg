@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <clipPath id="bore"><ellipse cx="512.00" cy="430.00" rx="112.68" ry="65.05"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="230.4" fill="#111419"/>
+  <polygon points="165.59,430.00 512.00,630.00 512.00,794.00 165.59,594.00" fill="#B4BCC7"/>
+  <polygon points="858.41,430.00 512.00,630.00 512.00,794.00 858.41,594.00" fill="#76808E"/>
+  <polygon points="512.00,230.00 858.41,430.00 512.00,630.00 165.59,430.00" fill="#F4F6F8"/>
+  <g clip-path="url(#bore)">
+    <rect x="0" y="0" width="1024" height="1024" fill="#4C5562"/>
+    <ellipse cx="512.00" cy="490.00" rx="112.68" ry="65.05" fill="#111419"/>
+  </g>
+</svg>

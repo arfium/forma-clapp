@@ -7,8 +7,9 @@ patterns, imported meshes. It checks every part (watertight, manifold, wall thic
 contacts between parts), renders studio previews without a GPU, draws dimensioned
 blueprints, and exports for the web, for CAD and for 3D printing.
 
-The window shows the **live model**: Sculta's own render of what is being built, its parts,
-and the view the person picks. The agent builds that same model with the CLI below, and
+The window shows the **live model**: Sculta's own render of what is being built, set on the
+window itself in light or dark and as large as the pane allows, its parts, and the view the
+person picks; the status bar says in a sentence what last happened. The agent builds that same model with the CLI below, and
 each change appears as it lands. Everything runs on the machine; nothing needs the network.
 
 ## Get it

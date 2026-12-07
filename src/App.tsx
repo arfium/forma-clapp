@@ -62,27 +62,41 @@ export default function App() {
       </aside>
 
       <main className="stage" ref={stage}>
-        {state.frame ? (
-          <img className="frame" src={`data:image/png;base64,${state.frame}`} alt={state.part ?? "the model"} draggable={false} />
-        ) : (
+        {state.frames.length === 0 ? (
           <p className="empty">Nothing modelled yet. Ask your agent to build something, or open a file.</p>
+        ) : state.frames.length === 1 ? (
+          <Picture png={state.frames[0].png} alt={state.part ?? "the model"} />
+        ) : (
+          <div className="views">
+            {state.frames.map((f) => (
+              <figure className="view" key={f.caption}>
+                <figcaption className="view__caption">{f.caption}</figcaption>
+                <Picture png={f.png} alt={`${state.part ?? "the model"}, ${f.caption}`} />
+              </figure>
+            ))}
+          </div>
         )}
       </main>
 
       <footer className="status">
         <span className="tabular">
-          {parts.length > 0 ? `Revision ${state.model.revision} · ${count(parts.length, "part")} · ${state.model.unit}` : "Empty"}
-          {state.file ? ` · ${basename(state.file)}` : ""}
+          {[state.file && basename(state.file), parts.length > 0 ? count(parts.length, "part") : "No model", parts.length > 0 && state.model.unit]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
         <span className="grow" />
         {state.last && (
           <span className={state.last.ok ? "said" : "said said--err"} title={state.last.line}>
-            {state.last.by === "agent" ? "Agent" : "You"}: {label(state.last.what)} — {state.last.line}
+            {state.last.sentence}
           </span>
         )}
       </footer>
     </div>
   );
+}
+
+function Picture({ png, alt }: { png: string; alt: string }) {
+  return <img className="frame" src={`data:image/png;base64,${png}`} alt={alt} draggable={false} />;
 }
 
 function PartRow({ part, unit, current }: { part: Part; unit: string; current: boolean }) {
@@ -98,7 +112,10 @@ function PartRow({ part, unit, current }: { part: Part; unit: string; current: b
   );
 }
 
-/** The stage's size in device pixels, sent to the core as the frame size. */
+/** The render size the stage needs, in device pixels, sent to the core. The window shows
+ *  the model cut out of the render and fitted to the pane, and the model fills at most 86%
+ *  of a render's side — so the render is a little larger than the pane's longer side, and
+ *  the model is never drawn larger than it was rendered. */
 function useStageSize() {
   const ref = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -108,8 +125,8 @@ function useStageSize() {
     let last = 0;
     const measure = () => {
       const r = el.getBoundingClientRect();
-      const px = Math.round(Math.min(r.width, r.height) * (window.devicePixelRatio || 1));
-      const size = Math.max(64, Math.min(1600, Math.round(px / 32) * 32));
+      const px = Math.max(r.width, r.height) * (window.devicePixelRatio || 1) * 1.16;
+      const size = Math.max(128, Math.min(2048, Math.round(px / 64) * 64));
       if (size !== last) {
         last = size;
         send({ cmd: "look", size });
@@ -153,4 +170,3 @@ function useKeys(undo: () => void) {
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 const basename = (p: string) => p.split(/[\\/]/).pop() ?? p;
 const trim = (n: number) => (Math.abs(n) >= 100 ? n.toFixed(0) : Math.abs(n) >= 10 ? n.toFixed(1) : n.toFixed(2));
-const label = (what: string) => (what === "eval" ? "apply" : what);

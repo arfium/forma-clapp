@@ -19,6 +19,8 @@ tauri-build = { version = "2", features = [] }
 clappkit = { path = "../clappkit", features = ["tauri"] }
 tauri = { version = "2", features = ["image-png"] }
 tauri-plugin-dialog = "2"
+# Already in the tree through Tauri: the window cuts the model out of upstream's render.
+png = "0.18"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "io-std", "sync", "time"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

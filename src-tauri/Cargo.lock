@@ -2739,6 +2739,7 @@ name = "sculta"
 version = "0.1.0"
 dependencies = [
  "clappkit",
+ "png",
  "sculta-cad",
  "sculta-core",
  "sculta-lang",

@@ -5,6 +5,7 @@
 //!
 //! Pure engine work and no I/O of its own beyond what a tool does (exporting is writing).
 
+use crate::stage;
 use sculta_core::Scene;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -62,10 +63,10 @@ pub struct Outcome {
 }
 
 impl Outcome {
-    fn ok(text: String) -> Outcome {
+    pub(crate) fn ok(text: String) -> Outcome {
         Outcome { content: vec![json!({ "type": "text", "text": text })], text, is_error: false }
     }
-    fn err(text: String) -> Outcome {
+    pub(crate) fn err(text: String) -> Outcome {
         Outcome { content: vec![json!({ "type": "text", "text": text })], text, is_error: true }
     }
 }
@@ -73,8 +74,11 @@ impl Outcome {
 /// The window's last frame, kept until the model or the way it is looked at changes.
 struct Frame {
     key: (u64, String, usize, Option<String>),
-    png: Option<String>,
+    pictures: Option<Value>,
 }
+
+/// The four-view sheet's views, in upstream's order, as the window captions them.
+const QUAD_CAPTIONS: [&str; 4] = ["Front", "Right", "Top", "Iso"];
 
 pub struct Session {
     scene: Scene,
@@ -184,27 +188,44 @@ impl Session {
         })
     }
 
-    /// The studio render of the model (or of one part) as base64 PNG, for the window. It is
-    /// drawn from `&Scene`: nothing is marked rendered, so the agent's `sync:` line still
-    /// tells the truth about the files IT wrote.
-    pub fn frame(&mut self, view: &str, size: usize, part: Option<&str>) -> Option<String> {
+    /// Upstream's studio render of the model, or of one part, as PNG bytes; None when
+    /// there is nothing to draw. It is drawn from `&Scene`: nothing is marked rendered, so
+    /// the agent's `sync:` line still tells the truth about the files IT wrote.
+    pub fn render(&self, view: &str, size: usize, part: Option<&str>) -> Option<Vec<u8>> {
+        if self.scene.part_names().is_empty() {
+            return None;
+        }
+        match part {
+            Some(p) => self.scene.render_preview_view_bytes(Some(p), size, view).ok(),
+            None => self.scene.render_preview_scene_view_bytes(size, view).ok(),
+        }
+    }
+
+    /// What the window shows: the render without its studio (stage.rs), as
+    /// `[{caption, png}]` — one picture, or four captioned ones for the four-view sheet.
+    pub fn frame(&mut self, view: &str, size: usize, part: Option<&str>) -> Option<Value> {
         let key = (self.generation, view.to_string(), size, part.map(String::from));
         if let Some(f) = &self.frame {
             if f.key == key {
-                return f.png.clone();
+                return f.pictures.clone();
             }
         }
-        let bytes = if self.scene.part_names().is_empty() {
-            None
-        } else {
-            match part {
-                Some(p) => self.scene.render_preview_view_bytes(Some(p), size, view).ok(),
-                None => self.scene.render_preview_scene_view_bytes(size, view).ok(),
-            }
-        };
-        let png = bytes.map(|b| upstream::b64(&b));
-        self.frame = Some(Frame { key, png: png.clone() });
-        png
+        let quad = view == "quad";
+        let pictures = self.render(view, size, part).and_then(|bytes| stage::pictures(&bytes, quad).ok()).map(|pics| {
+            Value::Array(
+                pics.iter()
+                    .enumerate()
+                    .map(|(i, p)| {
+                        json!({
+                            "caption": if quad { Some(QUAD_CAPTIONS[i]) } else { None },
+                            "png": upstream::b64(&p.png),
+                        })
+                    })
+                    .collect(),
+            )
+        });
+        self.frame = Some(Frame { key, pictures: pictures.clone() });
+        pictures
     }
 
     /// The person's File ▸ Export: the whole model to `path`, by extension, from a copy —

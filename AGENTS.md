@@ -21,7 +21,8 @@ agent ─ sculta print … · cad … · server … ─▶ exec engine/sculta-pr
 | `sculta/` | upstream's tree, verbatim, at `package.json` `sculta.commit`. Never edit it |
 | `src-tauri/build.rs` | copies sculta-mcp's `main.rs` into OUT_DIR without its `//!` lines and tests, and asserts the handler's signature |
 | `src-tauri/src/session.rs` | the live model: that file `include!`d in a module, plus open, the window's frame (from `&Scene`, never marking it rendered) and the person's export (on a clone) |
-| `src-tauri/src/state.rs` | the app's state: the session, how the person looks at it, the one signal — pure, tested |
+| `src-tauri/src/stage.rs` | the window's picture: upstream's render with its backdrop, captions and crosshair made transparent (upstream's own formula and colours, recomputed) and cropped to the model; Four Views as four pictures |
+| `src-tauri/src/state.rs` | the app's state: the session, how the person looks at it, the status bar's sentence, the one signal — pure, tested |
 | `src-tauri/src/cli.rs` | the verbs and `HELP`, the agent's manual |
 | `src-tauri/src/depot.rs` · `os.rs` | where the engine programs are · exec and detach, the only OS code |
 | `src/` | the window; `bridge.ts` is its only seam |
@@ -69,8 +70,16 @@ Every work turn starts with `git fetch upstream`. Sculta moves fast and tags rar
 - A reply is one IPC frame (1 MiB): `sculta mcp` drops inline PNGs past 900 KiB, with a note.
 - Never `cargo build --release` on its own: `npm run build`. rustls, never native-tls.
   `pkg/` and `*.clapp` are derived and never committed.
-- No artwork has been chosen: `assets/` holds the template's placeholders until Berkin
-  picks an identity (through the master).
+- **The window shows the model, not the studio.** Its pictures are cut out of upstream's
+  render (`stage.rs`) so they sit on the pane in light and dark and fill it; the agent's
+  renders and exports stay upstream's, untouched. If upstream changes its backdrop,
+  caption or crosshair colours, `stage.rs`'s tests fail — follow them there.
+- **The status bar speaks to the person.** `state.rs` turns each call into a sentence
+  ("Claude added “bracket”."); upstream's line stays in its tooltip.
+- The art: `assets/icon.svg` is the icon's source (a machined block with a bore, flat
+  isometric, on #111419); `icon.png`, `icon-dock.png` and `src-tauri/icons/icon.ico` come
+  from it (`rsvg-convert`, then maps-clapp's `make-ico.py`). The banner is Sculta's own
+  renders; `assets/source/banner.json` holds the four parts' code.
 
 ## Where the rules are written
 
