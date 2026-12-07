@@ -1,9 +1,9 @@
 #!/usr/bin/env sh
-# Dev entrypoint: build if needed, then exec the real binary. In a depot this file IS the
-# compiled binary (scripts/package.sh replaces it), so `launch` and `connector.cliBin` can
-# name one path in both worlds.
+# Dev entrypoint: build if needed, then exec the real launcher. In a depot this file IS the
+# compiled launcher (scripts/package.sh replaces it), so `connector.cliBin` names one path
+# in both worlds. The launcher finds Sculta's programs in target/static-release/.
 set -eu
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-BIN="$ROOT/src-tauri/target/release/sculta"
+BIN="$ROOT/target/release/sculta"
 [ -x "$BIN" ] || (cd "$ROOT" && npm run --silent build >/dev/null)
 exec "$BIN" "$@"

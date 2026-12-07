@@ -1,26 +1,18 @@
 .DS_Store
-*.app/
 *.log
 
 # Personal Claude Code settings (the shared .claude/settings.json IS committed)
 .claude/settings.local.json
 
-# release artifacts (built by the release workflow / npm run pack)
+# release artifacts (built by npm run pack and the Windows workflow)
 *.clapp
 *.clapp.sha256
 
-# The assembled Clatch depot — clatch.json + bin/ + assets/, built by
-# scripts/package.sh. This, not dist/, is what `clatch validate` / `clatch pack` read.
+# The assembled Clatch depot — clatch.json + bin/ + engine/ + assets/, built by
+# scripts/package.sh. This is what `clatch validate` / `clatch pack` read.
 /pkg/
 
-# Build output. dist-web/ is VITE's (vite.config.ts outDir, and tauri.conf.json's
-# frontendDist), build/ is scratch for the macOS dev .app wrappers. It said `dist/` for a
-# long time while Vite wrote `dist-web/`, so every clapp in the family committed its build
-# output without noticing (2026-08-30).
-dist-web/
-dist/
+# The one Cargo target: the launcher and Sculta's own programs (scripts/build-engine.sh).
+/target/
+# Scratch: screenshots, contact sheets.
 build/
-node_modules/
-src-tauri/target/
-src-tauri/gen/
-

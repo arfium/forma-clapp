@@ -3,6 +3,21 @@
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pre-1.0, so a minor bump may
 break: SemVer 0.x rules. One entry per published version; the Sculta inside each is named.
 
+## [0.2.0] - 2026-12-08
+
+### Changed
+- Sculta is a command line now (a clapp:cli), not a desktop app: Sculta has no interface of
+  its own, so the window this package added is gone, and with it Tauri, React and clappkit.
+  `bin/sculta` is a small launcher that runs Sculta's own programs untouched.
+- `sculta mcp` is upstream's `sculta-mcp`, shipped as a fifth program: the same four tools,
+  on a model that lives as long as the server process.
+
+### Removed
+- The window and its live model, and the verbs that drove it: `open`, `apply`, `tx`,
+  `export`, `status`, `focus`, `close`, and `inspect` without a file. Each still answers,
+  exits 2 and names what to use: `sculta eval <file>` for a model, `sculta mcp` for a session.
+- The `model.changed` signal; a clapp:cli has no path back to the agent.
+
 ## [0.1.0] - 2026-12-07
 
 ### Added

@@ -1,0 +1,7 @@
+# The C runtime linked in, on Windows: the depot ships its .exe files and no
+# VCRUNTIME140.dll, and a fresh Windows without the Visual C++ redistributable would refuse
+# to start them. Cargo reads this from the directory it runs in, so the scripts run cargo
+# from the repo root — for the launcher and for Sculta's own programs alike. (0.1 had Tauri
+# do this for its window; its engine programs went without.)
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

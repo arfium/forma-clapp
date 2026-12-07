@@ -1,0 +1,23 @@
+[package]
+name = "sculta"
+version = "0.2.0"
+edition = "2021"
+description = "Sculta's command line for agents, as a Clatch clapp:cli: one launcher in front of Sculta's own programs."
+# Sculta is GPL-3.0-or-later and ships beside this launcher in the same depot.
+license = "GPL-3.0-or-later"
+
+# The agent types the declared `connector.cli`, so the launcher carries that name.
+[[bin]]
+name = "sculta"
+path = "src/main.rs"
+
+# The standard library only: the launcher chooses a program and becomes it.
+[dependencies]
+
+[profile.release]
+strip = true
+
+# Its own workspace, so the vendored tree (sculta/, a workspace of its own, built with its
+# own lockfile by scripts/build-engine.sh) is never mistaken for a member.
+[workspace]
+exclude = ["sculta"]

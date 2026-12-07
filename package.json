@@ -1,37 +1,19 @@
 {
   "name": "sculta",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Sculta as a clapp: the live model in a native window, and Sculta's whole command line for agents.",
+  "description": "Sculta as a clapp:cli: Sculta's whole command line for agents, behind one launcher.",
   "scripts": {
-    "dev": "vite",
     "build": "scripts/build.sh",
-    "build:web": "vite build",
-    "test": "cargo test --manifest-path src-tauri/Cargo.toml && node scripts/test-window.mjs",
-    "typecheck": "tsc --noEmit",
+    "engine": "scripts/build-engine.sh",
+    "test": "cargo test --locked",
     "check": "node scripts/check-manifest.mjs",
-    "verify": "scripts/verify.sh",
     "package": "scripts/package.sh",
     "validate": "scripts/validate.sh",
     "pack": "scripts/pack.sh",
-    "rename": "scripts/rename.sh",
-    "tauri": "tauri",
-    "engine": "scripts/build-engine.sh"
+    "verify": "scripts/verify.sh"
   },
   "type": "module",
-  "dependencies": {
-    "@tauri-apps/api": "^2.13",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
-  },
-  "devDependencies": {
-    "@tauri-apps/cli": "^2.13",
-    "@types/react": "^18.3.3",
-    "@types/react-dom": "^18.3.0",
-    "@vitejs/plugin-react": "^4.3.1",
-    "typescript": "^5.5.3",
-    "vite": "^5.4.0"
-  },
   "license": "GPL-3.0-or-later",
   "sculta": {
     "upstream": "https://github.com/wrong-nebula/sculta",

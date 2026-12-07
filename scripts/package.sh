@@ -2,114 +2,60 @@
 # Assemble the Clatch DEPOT — the folder `clatch validate`, `clatch install` and
 # `clatch pack` consume:
 #
-#   <depot>/clatch.json              the manifest (verbatim; cliBin gains .exe on Windows)
-#   <depot>/bin/<cli>[.exe]          the ONE binary — the GUI *and* the agent CLI
-#   <depot>/assets/icon.png          the icon clatch.json declares
-#   <depot>/THIRD_PARTY_NOTICES.md   when the repo has one
-#   …plus whatever app_extras() adds
+#   <depot>/clatch.json              the manifest (cliBin gains .exe on Windows)
+#   <depot>/bin/sculta[.exe]         the launcher
+#   <depot>/engine/<program>[.exe]   Sculta's five programs, upstream's, untouched
+#   <depot>/assets/…                 the pictures clatch.json declares
+#   <depot>/THIRD_PARTY_NOTICES.md
 #
-# Prints exactly ONE line on stdout — the depot path — and sends every other word to
-# stderr, so this is a legal thing to write:
-#
+# Prints exactly ONE line on stdout — the depot path — and every other word on stderr, so
 #   clatch validate "$(npm run -s package)"
-#
-# The script is identical in shape in every clapp: one small per-app header block,
-# then a body that is byte-identical everywhere. Fix a bug once, copy it four times.
-#
-# CROSS-PLATFORM. Written for macOS, Linux, and Windows under Git Bash / MSYS2 — the
-# shell Git for Windows installs, which is also what `npm` already assumes there, so
-# no second implementation is needed. The Windows branches (.exe suffix, node.exe
-# vendoring, the cliBin rewrite, skipping chmod) were reasoned from the platform's
-# rules and from Clatch's own installer, and on 2026-09-21 they were RUN: this
-# template built, packaged, validated, packed and round-tripped on a real Windows
-# machine, and the binary carries no VCRUNTIME140 import. Linux is still reasoned.
+# is legal. Runs under macOS sh and Windows' Git Bash alike.
 set -eu
 . "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/lib.sh"
 
-# ── this clapp ──────────────────────────────────────────────────────────────────
-DEPOT=pkg                # the assembled Clatch depot. NEVER dist/: that name belongs
-                         # to the frontend bundle (src-tauri/tauri.conf.json's
-                         # build.frontendDist), and the two used to delete each other.
-bin_src()      { printf '%s' "$ROOT/src-tauri/target/release/$CLI$EXE"; }
-# Sculta's own programs first (scripts/build-engine.sh), then the app.
-build_binary() { ENGINE="$("$ROOT/scripts/build-engine.sh")" && tauri_build && assert_frontend_embedded "$(bin_src)"; }
-# <depot>/engine/: the four programs the one-shot verbs run (src-tauri/src/depot.rs).
-app_extras() {
-  mkdir -p "$DIST/engine"
-  for b in sculta sculta-print sculta-cad sculta-server; do
-    cp "$ENGINE/$b$EXE" "$DIST/engine/$b$EXE"
-    [ -n "$EXE" ] || chmod +x "$DIST/engine/$b"
-  done
-  ok "engine/: sculta, sculta-print, sculta-cad, sculta-server"
-}
-
-# ── everything below this line is byte-identical in every clapp ──────────────────
-
-OS="$(host_os)"
 EXE="$(exe_suffix)"
-CLI="$(manifest connector.cli)"  || fail "clatch.json: connector.cli is missing"
-ID="$(manifest id)"              || fail "clatch.json: id is missing"
-VERSION="$(manifest version)"    || fail "clatch.json: version is missing"
-ICON="$(manifest icon)"          || ICON="assets/icon.png"
-DIST="$ROOT/$DEPOT"
+CLI="$(manifest connector.cli)" || fail "clatch.json: connector.cli is missing"
+ID="$(manifest id)"             || fail "clatch.json: id is missing"
+VERSION="$(manifest version)"   || fail "clatch.json: version is missing"
+DIST="$ROOT/pkg"
 
-step "build — $ID $VERSION ($OS/$(uname -m))"
-build_binary || fail "the build failed — run it directly to see why"
-BIN="$(bin_src)"
-[ -f "$BIN" ] || fail "the build produced no binary at $BIN"
-ok "$(du -h "$BIN" | awk '{print $1}')"
+step "build — $ID $VERSION ($(host_os)/$(uname -m))"
+BIN="$("$ROOT/scripts/build.sh")" || fail "the build failed — run scripts/build.sh to see why"
+ENGINE="$TARGET/static-release"
+[ -f "$BIN" ] || fail "the build produced no launcher at $BIN"
 
-step "assemble $DEPOT/"
+step "assemble pkg/"
 rm -rf "$DIST"
-mkdir -p "$DIST/bin" "$DIST/$(dirname -- "$ICON")"
-
-# ONE binary, two roles: `<cli> app` is the GUI Clatch launches, `<cli> <verb>` is the
-# agent's CLI. launch.<os> and connector.cliBin in clatch.json both resolve to it.
+mkdir -p "$DIST/bin" "$DIST/engine"
 cp "$BIN" "$DIST/bin/$CLI$EXE"
-[ -n "$EXE" ] || chmod +x "$DIST/bin/$CLI"
+for b in sculta sculta-print sculta-cad sculta-server sculta-mcp; do
+  cp "$ENGINE/$b$EXE" "$DIST/engine/$b$EXE"
+done
+[ -n "$EXE" ] || chmod +x "$DIST/bin/$CLI" "$DIST"/engine/*
 
-# Everything the manifest promises: the icon, and a banner or photos if declared.
 manifest_assets | while IFS= read -r asset; do
   [ -n "$asset" ] || continue
   [ -f "$ROOT/$asset" ] || fail "clatch.json declares $asset, which is not in this repo"
   mkdir -p "$DIST/$(dirname -- "$asset")"
   cp "$ROOT/$asset" "$DIST/$asset"
 done
-if [ -f "$ROOT/THIRD_PARTY_NOTICES.md" ]; then
-  cp "$ROOT/THIRD_PARTY_NOTICES.md" "$DIST/THIRD_PARTY_NOTICES.md"
-fi
+cp "$ROOT/THIRD_PARTY_NOTICES.md" "$DIST/THIRD_PARTY_NOTICES.md"
 
-# On macOS the binary moves into a real .app bundle so the Dock has an icon and a name to
-# read (see macos_app_bundle() in lib.sh — a bare executable has neither).
-INNER=""
-if [ "$OS" = macos ]; then
-  NAME="$(manifest name)" || NAME="$CLI"
-  INNER="$(macos_app_bundle "$DIST" "$CLI" "$NAME" "$ID" "$VERSION" "$ROOT/$ICON")"
-fi
+# connector.cliBin is one string with no per-OS form, and Windows will not run an
+# extensionless image, so the DEPOT copy names the .exe. The repo copy stays POSIX.
+node -e '
+  const fs = require("fs");
+  const [src, dst, bin] = process.argv.slice(1);
+  const m = JSON.parse(fs.readFileSync(src, "utf8"));
+  m.connector.cliBin = bin;
+  fs.writeFileSync(dst, JSON.stringify(m, null, 2) + "\n");
+' "$ROOT/clatch.json" "$DIST/clatch.json" "bin/$CLI$EXE"
+ok "$(du -sh "$DIST" | awk '{print $1}')"
 
-# The manifest. The DEPOT copy's connector.cliBin is rewritten per host — to the .exe name
-# on Windows, into the bundle on macOS — see install_manifest() in lib.sh for why, and why
-# the repo copy must stay the plain POSIX form.
-if [ -n "$INNER" ]; then
-  install_manifest "$ROOT/clatch.json" "$DIST/clatch.json" "$INNER" macos "$INNER"
-elif [ -n "$EXE" ]; then
-  install_manifest "$ROOT/clatch.json" "$DIST/clatch.json" "bin/$CLI$EXE"
-else
-  cp "$ROOT/clatch.json" "$DIST/clatch.json"
-fi
-
-app_extras
-
-# The depot must contain everything the manifest promises, or the failure surfaces on
-# a user's machine at `clatch install` instead of here. Same pair Clatch checks.
 step "self-check"
-[ -x "$DIST/${INNER:-bin/$CLI$EXE}" ] || fail "$DEPOT/${INNER:-bin/$CLI$EXE} is missing or not executable"
-for declared in "$(manifest_path "$DIST/clatch.json" cliBin "$OS")" \
-                "$(manifest_path "$DIST/clatch.json" launch "$OS")" \
-                $(manifest_assets); do
-  [ -z "$declared" ] || [ -e "$DIST/$declared" ] \
-    || fail "the manifest declares $declared, which is not in the depot"
-done
-ok "manifest and files agree"
+[ -x "$DIST/bin/$CLI$EXE" ] || fail "pkg/bin/$CLI$EXE is missing or not executable"
+"$DIST/bin/$CLI$EXE" version >/dev/null 2>&1 || fail "the packaged launcher does not reach the engine"
+ok "the packaged launcher runs and finds engine/"
 
 printf '%s\n' "$DIST"

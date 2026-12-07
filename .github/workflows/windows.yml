@@ -36,22 +36,18 @@ jobs:
   depot:
     runs-on: windows-latest
     timeout-minutes: 90
-    env:
-      # npm runs package.json scripts through cmd.exe on Windows, and cmd cannot run a .sh.
-      # The env form of `npm config set script-shell`: it lasts for this job.
-      npm_config_script_shell: C:\Program Files\Git\bin\bash.exe
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.inputs.ref || github.ref }}
-          submodules: recursive
 
+      # package.sh and the manifest check read clatch.json with it.
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      # MSVC, deliberately: that toolchain links the WebView2 loader STATICALLY, so the
-      # depot ships no DLLs.
+      # MSVC, with the C runtime linked in (.cargo/config.toml): the depot ships its .exe
+      # files and no VCRUNTIME140.dll.
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
@@ -60,26 +56,55 @@ jobs:
         shell: bash
         run: |
           set -eu
-          for c in bash git node npm cargo rustc; do printf '%-6s %s\n' "$c" "$(command -v "$c" || echo missing)"; done
+          for c in bash git node cargo rustc; do printf '%-6s %s\n' "$c" "$(command -v "$c" || echo missing)"; done
           node --version; cargo --version; rustc -vV
           ls -l "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe"
           host=$(rustc -vV | sed -n 's/^host: //p')
           case "$host" in
             *-msvc) ;;
-            *) echo "::error::$host links WebView2Loader.dll dynamically; this depot ships no DLLs"; exit 1 ;;
+            *) echo "::error::$host is not MSVC; this depot ships no runtime DLLs"; exit 1 ;;
           esac
 
-      - name: Install the frontend's dependencies
+      - name: The launcher's tests
         shell: bash
-        run: npm ci --no-audit --no-fund
+        run: cargo test --locked
 
+      # Sculta's five programs and the launcher, then pkg/; package.sh runs the packaged
+      # launcher once to prove it finds engine/.
       - name: Build and assemble pkg/
         shell: bash
         run: bash scripts/package.sh
 
-      - name: Smoke-test the packaged binary
+      - name: Check the manifest
         shell: bash
-        run: sh .github/smoke.sh
+        run: node scripts/check-manifest.mjs
+
+      # The packaged exes RUN here, and need no DLL a fresh Windows lacks. This runner has
+      # the Visual C++ redistributable, so running is not proof: the import table is read.
+      - name: Smoke-test the packaged launcher
+        shell: bash
+        run: |
+          set -eu
+          for exe in pkg/bin/sculta.exe pkg/engine/*.exe; do
+            if grep -a -q -i 'vcruntime140.dll' "$exe"; then echo "::error::$exe imports VCRUNTIME140.dll"; exit 1; fi
+          done
+          w=$(mktemp -d)
+          printf 'flange = box(4, 2, 0.4) | cut(cyl(0.5, 1))\n' > "$w/flange.sculta"
+          bin="$PWD/pkg/bin/sculta.exe"
+          ( cd "$w"
+            "$bin" version
+            "$bin" eval --out flange.glb --render flange.png flange.sculta
+            "$bin" inspect flange.glb
+            "$bin" print profiles --json > /dev/null
+            "$bin" cad fit 10 H7 g6
+            printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
+              '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"eval","arguments":{"code":"a = box(1, 1, 1)"}}}' \
+              | "$bin" mcp | grep -q '"id":2'
+            test -s flange.glb
+            test -s flange.png
+            code=0; "$bin" apply x > out 2>&1 || code=$?
+            [ "$code" = 2 ] || { echo "::error::sculta apply exited $code, expected 2"; exit 1; } )
+          echo "the packaged launcher reaches every program"
 
       - name: Pack the .clapp
         shell: bash
