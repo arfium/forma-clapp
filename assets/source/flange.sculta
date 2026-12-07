@@ -1,0 +1,2 @@
+units("mm")
+flange = box(80, 40, 8) | bevel(vertical, 4, segs=3) | cut(cyl(10, 20)) | cut(cyl(4, 20), at=[(-28,-10,0), (-28,10,0), (28,-10,0), (28,10,0)]) | add(pipe(16, 10, 22, segs=64), at=(0,0,11))

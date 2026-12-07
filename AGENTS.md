@@ -21,7 +21,7 @@ agent ─ sculta print … · cad … · server … ─▶ exec engine/sculta-pr
 | `bin/sculta` | the dev entrypoint `connector.cliBin` names; in a depot, the launcher itself |
 | `scripts/build-engine.sh` | upstream's five programs from `sculta/`: `--locked`, `static-release` |
 | `scripts/lib.sh` | this repo's own helpers — not the template's, which builds a window |
-| `assets/` | `icon.svg` is the icon's source; `icon.png` comes from it (`rsvg-convert -w 1024`) |
+| `assets/` | `icon.svg` is the icon's source; `icon.png` comes from it (`rsvg-convert -w 1024`). `banner.png` is `npm run banner` (scripts/banner.py): the top views of `source/gear.sculta` and `source/flange.sculta` from Sculta's own `draw`, in one grey line |
 
 ## Commands
 
@@ -63,7 +63,8 @@ Every work turn starts with `git fetch upstream`. Sculta moves fast and tags rar
 - `sculta mcp` is upstream's `sculta-mcp` and has no `--help`: it is a server and waits on
   stdin, so `sculta help` never runs it.
 - `pkg/`, `target/` and `*.clapp` are derived and never committed.
-- The banner is chosen by Berkin from a contact sheet; never ship a picture he has not seen.
+- The banner is the one Berkin chose from a contact sheet (plan views, 2026-12-07). Rebuild it
+  with `npm run banner` after an upstream merge; a new picture goes back to him first.
 
 ## The family's rules
 

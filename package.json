@@ -11,7 +11,8 @@
     "package": "scripts/package.sh",
     "validate": "scripts/validate.sh",
     "pack": "scripts/pack.sh",
-    "verify": "scripts/verify.sh"
+    "verify": "scripts/verify.sh",
+    "banner": "python3 -I scripts/banner.py"
   },
   "type": "module",
   "license": "GPL-3.0-or-later",
