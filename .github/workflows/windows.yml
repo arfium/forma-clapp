@@ -40,6 +40,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.inputs.ref || github.ref }}
+          # The whole history: check-manifest compares sculta/ with the pinned upstream
+          # commit, which a one-commit clone does not have.
+          fetch-depth: 0
 
       # package.sh and the manifest check read clatch.json with it.
       - uses: actions/setup-node@v4

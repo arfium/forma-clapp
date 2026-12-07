@@ -133,7 +133,10 @@ const git = (...args) => {
 };
 if (pin && git("rev-parse", "--is-inside-work-tree") === "true") {
   const want = git("rev-parse", `${pin}^{tree}`);
-  check(want !== null, `sculta.commit ${pin.slice(0, 9)} is not in this repository — git fetch upstream`);
+  const shallow = git("rev-parse", "--is-shallow-repository") === "true";
+  check(want !== null, shallow
+    ? `sculta.commit ${pin.slice(0, 9)} is not in this shallow clone — fetch the whole history (actions/checkout: fetch-depth: 0)`
+    : `sculta.commit ${pin.slice(0, 9)} is not in this repository — git fetch upstream`);
   if (want) check(git("rev-parse", "HEAD:sculta") === want,
     `sculta/ in HEAD is not upstream's tree at ${pin.slice(0, 9)} — merge upstream, never edit sculta/`);
   check(git("status", "--porcelain", "--", "sculta") === "", "sculta/ has local changes — upstream's files stay as upstream wrote them");
