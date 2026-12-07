@@ -1,13 +1,13 @@
 # Security Policy
 
-An app built from this template opens a user-private socket and speaks the Clatch control
+Forma opens a user-private socket and speaks the Clatch control
 pipe with real permissions on the user's machine. The transport is where security matters,
 and it lives in [`clappkit`](https://github.com/arfium/clappkit) rather than here.
 
 ## Reporting a vulnerability
 
 **Do not open a public issue.** Use GitHub's private vulnerability reporting:
-[Security → Report a vulnerability](https://github.com/arfium/template-clapp/security/advisories/new).
+[Security → Report a vulnerability](https://github.com/arfium/forma-clapp/security/advisories/new).
 
 Expect an acknowledgement within 72 hours. Please allow a reasonable window to ship a fix
 before publishing details.

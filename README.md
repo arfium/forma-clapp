@@ -1,71 +1,97 @@
-# template-clapp
+# Forma
 
-The blank foundation you fork into a Clatch app.
+[Forma](https://github.com/wrong-nebula/forma), a pure-Rust headless 3D modelling engine
+built for AI agents, as a desktop app. Forma builds watertight solids from Forma-Pipe, a
+small declarative language: primitives, booleans, bevels, shells, sweeps, gears, text,
+patterns, imported meshes. It checks every part (watertight, manifold, wall thickness,
+contacts between parts), renders studio previews without a GPU, draws dimensioned
+blueprints, and exports for the web, for CAD and for 3D printing.
 
-A clapp has two faces over **one shared state**: a window for the human and a CLI for the
-agent. Clatch launches it, gives it an identity and carries its signals — and is blind to
-its insides. Keeping the two faces in sync is the app's job, and that is what this template
-already does.
+The window shows the **live model**: Forma's own render of what is being built, its parts,
+and the view the person picks. The agent builds that same model with the CLI below, and
+each change appears as it lands. Everything runs on the machine; nothing needs the network.
 
-Rust + Tauri v2 on the [`clappkit`](clappkit/README.md) submodule, which carries the
-transport, the paths, the persistence and the house documents.
-
-## Start
-
-```sh
-git clone --recurse-submodules <your fork>
-npm install
-npm run verify                                   # build → package → validate → round-trip
-scripts/rename.sh notes com.acme.notes "Notes"   # make it yours
-```
-
-`rename.sh` rewrites the manifest, the Cargo and Tauri config, the scripts and the bin
-wrapper. What it leaves is the part only you can write: your state, your verbs, your
-window. The checklist is [`clappkit/docs/template.md`](clappkit/docs/template.md).
-
-## The demo
-
-Deliberately tiny, so the wiring is the lesson and not the app:
+## Get it
 
 ```sh
-clapp state              # message, count, note
-clapp set "hello"        # the agent writes…
-clapp bump 3             # …and the window updates instantly
-clapp say "done"         # leave the human a note
+clatch install ./com.arfium.forma-macos-arm64.clapp
+clatch run com.arfium.forma
 ```
 
-Editing in the window emits `changed` (`context` — the agent is told at its next turn); the
-**Wake agent** button emits `poke` (`run` — a turn now). **Only user actions signal.** An
-agent that heard its own writes would wake itself in a loop.
+In the window: **Open…** (⌘O) makes a `.forma` script or a `.step`/`.stp`/`.glb`/`.obj`/
+`.stl` file the live model; **Export…** (⇧⌘E) writes it to `.glb`, `.step`, `.3mf`,
+`.stl`, `.obj`, `.svg`, `.png` or `.blend`; **Undo** (⌘Z) steps back; the sidebar shows one
+part or the whole model; **View** picks Iso, Four Views, Front, Back, Left, Right or Top.
 
-## Layout
+## The verbs
 
+`forma help` is the agent's whole manual: this app's part, then the usage each of Forma's
+programs prints itself. Every verb is its own grant in Clatch.
+
+### The live model — what the window shows
+
+The live model is one Forma session, the one Forma's MCP server (`forma-mcp`) keeps: parts,
+scalar variables and checkpoints persist between calls. Its four tools are forma-mcp's own
+code, compiled into the app unchanged, so every answer is the one forma-mcp gives.
+
+| verb | forma-mcp | |
+|---|---|---|
+| `forma open [file]` | — | open the window (started if needed); with a `.forma`, `.step`, `.stp`, `.glb`, `.obj` or `.stl` file, make that the live model |
+| `forma apply <code\|file\|->` | `eval` | run Forma-Pipe on the live model. `--no-strict`, `-o/--out PATH` (repeatable), `--scene`, `--part`, `--view`, `--size`, `--json` |
+| `forma inspect` | `inspect` | invariants of the live model; `--part NAME` (CAD facts), `--lint` (full lint and contact graph), `--topic TOPIC` |
+| `forma tx <action> [tag]` | `tx` | `checkpoint`, `rollback`, `undo`, `reset` |
+| `forma export <path>…` | `export` | `.glb .step .3mf .stl .obj .svg .blend .png`; `--scene`, `--part`, `--view`, `--size`, `--json` |
+| `forma mcp` | all four | a stdio MCP server on the live model, for an MCP client (`{"command": "forma", "args": ["mcp"]}`) |
+| `forma status` | — | parts, unit, revision, the render/export staleness line, and the view and part the person is looking at; exits 1 when the app is not running |
+| `forma focus` · `close` | — | bring the window to the front · quit |
+
+Paths in a live call — `--out`, `export`, and `import("…")` inside code — are read from the
+caller's working directory, as they are for `forma eval`. The window's own render never
+marks the model rendered, so the `sync:` line still tells the agent the truth about the
+files it wrote. When the person opens a file or undoes a step in the window, the agent is
+told (`model.changed`, as context); the agent's own changes signal nothing.
+
+### Forma's own programs — one-shot, no window
+
+These run upstream's binaries untouched: every flag, message and exit code is Forma's
+(0 ok, 1 script/I/O/export error, 2 bad usage, 3 strict manifold check failed).
+
+| verb | upstream | |
+|---|---|---|
+| `forma eval [file\|-]` | `forma eval` | build a script from scratch; `--out`, `--render`, `--draw`, `--scene`, `--strict`, `--critique`, `--unit`, `--json`, `--no-fs`, `--allow-import-dir`, `--dialect` |
+| `forma lint [file\|-]` | `forma lint` | geometric lint and assembly contact graph; `--contact-tolerance`, `--report-disjoint` |
+| `forma render --out PNG` | `forma render` | studio preview, `--view quad\|front\|back\|right\|left\|top\|iso`, `--size` |
+| `forma draw --out SVG` | `forma draw` | three-view dimensioned blueprint |
+| `forma inspect <mesh>` | `forma inspect` | a `.glb`/`.obj`/`.stl` file's invariants and features; `--unit`, `--yup`/`--no-yup` |
+| `forma spec` | `forma spec` | the Forma-Pipe spec; `--topic deform\|curves\|uv\|normals\|remesh\|scene`, `--gbnf`, `--dialect` |
+| `forma version` | `forma version` | the engine's version |
+| `forma print …` | `forma-print` | `check` (DFM audit, `--heatmap`), `orient`, `export` (slicer-ready `.3mf`/`.step`), `profiles`, `version`, `--mcp` |
+| `forma cad …` | `forma-cad` | `inspect-step`, `import-step`, `cnc-check`, `fit` (ISO 286), `hardware`, `params`, `probe`, `--mcp` |
+| `forma server` | `forma-server` | Forma's HTTP service on `127.0.0.1:8080` (`--bind`, `--workers`), in the foreground |
+
+### What is not here
+
+- Forma's WASM build and its npm package (`forma-3d`) — the same engine, for browsers and
+  Node; the app runs it natively.
+- `.blend` export needs Blender on the machine (`BLENDER_BIN`, or `blender` on `PATH`);
+  the app does not carry it.
+- The window shows Forma's studio views; it does not orbit the model freely.
+
+## Building
+
+```sh
+git clone --recurse-submodules https://github.com/arfium/forma-clapp && cd forma-clapp
+npm ci
+npm run verify   # engine → app → depot → real commands → clatch validate → round-trip
+npm run pack     # com.arfium.forma-macos-arm64.clapp and its .sha256
 ```
-├── clatch.json              identity, launch, the connector surface
-├── bin/clapp                dev entrypoint; the compiled binary in the depot
-├── assets/icon.png          the mark — full-bleed 1024²
-├── src-tauri/src/
-│   ├── main.rs              role dispatch: `clapp app` vs `clapp <verb>`
-│   ├── state.rs           ← your state and its rules
-│   ├── cli.rs             ← your verbs, and the agent's only manual
-│   └── app.rs               Tauri + control pipe glue
-├── src/                   ← the window (React + TS); bridge.ts is the one seam
-├── scripts/                 rename · build · package · validate · pack · verify
-├── clappkit/                the SDK, the web half, and the house documents
-└── AGENTS.md                how an agent works in this repo
-```
 
-Push a `v*` tag and the release workflow publishes one `.clapp` per platform, so a fork's
-users install with `clatch install <owner>/<repo>` and no source checkout.
+Forma lives in `forma/`, upstream's tree at the commit `package.json` names
+(`forma.commit`), merged in as a subtree; `npm run check` holds the two to each other.
 
-## Read next
+## License
 
-Everything is in [`clappkit/docs/`](clappkit/docs/); [`index.md`](clappkit/docs/index.md)
-says which document answers what.
-
-- [`elements.md`](clappkit/docs/elements.md) — the three types: clapp:app, clapp:cli, skill.
-- [`format.md`](clappkit/docs/format.md) — the `.clapp` package and every manifest field.
-- [`architecture.md`](clappkit/docs/architecture.md) — the model this template implements.
-- [`playbook.md`](clappkit/docs/playbook.md) — rules learned by getting them wrong.
-
-Apache-2.0.
+Forma is GPL-3.0-or-later, © its authors, and is linked into this app, so the app is
+GPL-3.0-or-later too ([`LICENSE`](LICENSE)). What else it bundles is
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Not made by or affiliated with Forma's
+authors.

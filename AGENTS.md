@@ -1,69 +1,121 @@
-# AGENTS.md — building a Clatch app from this template
+# AGENTS.md — Forma as a clapp
 
-You are a coding agent in a **clapp** repo: one binary with two roles over one state — a
-Tauri window for the human, a CLI for the agent. The transport is finished; you write the
-app. (`CLAUDE.md` points here.)
+You are a coding agent in **forma-clapp**: [Forma](https://github.com/wrong-nebula/forma)
+(remote `upstream`, push disabled), a pure-Rust 3D modelling engine, run as a Clatch
+desktop app. The window shows the live model; the agent's CLI reaches every capability
+Forma has. Built on the [template](https://github.com/arfium/template-clapp) and the
+[`clappkit`](clappkit/README.md) submodule. (`CLAUDE.md` points here. `forma/AGENTS.md` is
+upstream's and says how to *use* Forma; it is not about this repo.)
 
 ## Orient
 
-- Rust + Tauri v2 on the [`clappkit`](clappkit/README.md) submodule. `clapp app` is the
-  window Clatch launches; `clapp <verb>` is the agent's CLI. No TCP port.
-- Two channels, both clappkit's: the app's own GUI↔CLI socket, and the Clatch control
-  pipe. Wired and done.
-- The demo is deliberately tiny — a shared `message` and `count` — so the wiring is the
-  lesson, not the app.
+```text
+agent ─ forma open|apply|inspect|tx|export|status|mcp ─▶ ~/.forma/forma.sock ─▶ the app
+          the app: one forma-core Scene + forma-mcp's own handle_tool_call ─▶ the window's render
+agent ─ forma eval|lint|render|draw|inspect <file>|spec|version ─▶ exec <depot>/engine/forma
+agent ─ forma print … · cad … · server … ─▶ exec engine/forma-print · forma-cad · forma-server
+```
+
+| path | what it is |
+|---|---|
+| `forma/` | upstream's tree, verbatim, at `package.json` `forma.commit`. Never edit it |
+| `src-tauri/build.rs` | copies forma-mcp's `main.rs` into OUT_DIR without its `//!` lines and tests, and asserts the handler's signature |
+| `src-tauri/src/session.rs` | the live model: that file `include!`d in a module, plus open, the window's frame (from `&Scene`, never marking it rendered) and the person's export (on a clone) |
+| `src-tauri/src/state.rs` | the app's state: the session, how the person looks at it, the one signal — pure, tested |
+| `src-tauri/src/cli.rs` | the verbs and `HELP`, the agent's manual |
+| `src-tauri/src/depot.rs` · `os.rs` | where the engine programs are · exec and detach, the only OS code |
+| `src/` | the window; `bridge.ts` is its only seam |
+| `scripts/build-engine.sh` | upstream's four programs from `forma/`: `--locked`, `static-release` |
 
 ## Commands
 
 | | |
 |---|---|
-| `npm run dev` | the window, hot-reloaded |
-| `npm run build` | the shippable binary — frontend embedded, never `cargo build` |
-| `npm test` · `npm run typecheck` · `npm run check` | Rust tests · TypeScript · manifest agrees with the code |
-| **`npm run verify`** | **the gate**: build → package → validate → CLI ⇄ GUI round-trip |
-| `npm run package` · `npm run pack` | assemble `pkg/` · zip it into a `.clapp` |
-| `scripts/rename.sh <cli> <id> "<Name>"` | fork this template into your app |
+| `npm run verify` | **the gate**: engine → app → `pkg/` → Forma's programs and the live model run for real (own HOME, socket under `/tmp`) → `clatch validate` → round-trip. Opens the window |
+| `npm run check` | manifest ⇄ code, store text, `forma/` = the pinned tree, every upstream verb and MCP tool reachable |
+| `npm test` · `npm run typecheck` | Rust tests (the MCP handler runs in them) and the window's error guard · TypeScript |
+| `npm run engine` · `npm run build` | the four engine programs · engine + app |
+| `npm run pack` | the macOS `.clapp` and its `.sha256` |
 
-Clone with `--recurse-submodules`, or the clappkit half is missing and nothing builds.
+One Cargo target, `src-tauri/target`: the engine builds there too (`static-release/`), and a
+dev binary in `target/release` finds it there. Develop against a depot with
+`FORMA_CLAPP_DEPOT=pkg`.
 
-## What to replace
+## Follow upstream
 
-| file | what it is |
-|---|---|
-| `src-tauri/src/state.rs` | your state and its rules — both surfaces call these methods |
-| `src-tauri/src/cli.rs` | your verbs, and the help that is the agent's only manual |
-| `src/` | the window; talk to the core through `bridge.ts` and nothing else |
-| `clatch.json` | identity, declared verbs, declared signals |
+Every work turn starts with `git fetch upstream`. Forma moves fast and tags rarely; follow
+`main` when it moves, a release tag when there is one.
 
-Leave `clappkit` alone, and leave `src-tauri/src/app.rs` mostly alone — it is glue.
+1. `git merge -X subtree=forma <commit>` on `dev`; set `forma.commit` in `package.json`.
+   `npm run check` fails until the two agree and `forma/` has no local edits.
+2. `cargo test` — build.rs refuses a forma-mcp whose `handle_tool_call`, `tools_schema` or
+   `tool_call_content` moved. Follow it in `session.rs`; never patch `forma/`.
+3. `npm run check` names every new upstream verb (forma-cli's dispatch), forma-print or
+   forma-cad subcommand, and forma-mcp tool. Declare it in `clatch.json`, document it in
+   `HELP` and README, give an MCP tool its live verb. A new engine program goes in
+   `depot::ENGINE`, `build-engine.sh` and `package.sh`.
+4. Update the Forma version in `THIRD_PARTY_NOTICES.md`, bump the app, `npm run verify`.
 
-## The contract you must keep
+## Rules
 
-- `connector.cli` is **mandatory**. Every verb in `connector.commands` becomes its own
-  grant, and `clapp -h` must document exactly those verbs — a verb missing from the help
-  does not exist as far as an agent is concerned.
-- `connector.signals` declares `{id, type}`; the declaration is the authority and Clatch
-  drops a signal whose type disagrees.
-- **Only user actions signal.** The agent already knows its own writes; echoing them back
-  wakes it in a loop. `state.rs` enforces this and a test holds it.
-- `clatch validate` reads the manifest and nothing reads your code. `npm run verify` is
-  what closes that gap — run it before you call anything done.
+- **Only the person's edit signals.** `model.changed` (context) is raised when the person
+  opens a file or undoes in the window; never for an agent's call (`state.rs` holds it in a
+  test). Every CLI request carries an `agent` field, `CLATCH_AGENT_ID` or `forma`.
+- **The live verbs say what forma-mcp says.** Text, errors and `sync:` are upstream's;
+  this app only adds `open`, `status`, the window and the person's export.
+- **The engine resolves paths against the process cwd.** `session::in_dir` moves it under
+  one lock for the call; nothing else in the app may open a relative path.
+- A reply is one IPC frame (1 MiB): `forma mcp` drops inline PNGs past 900 KiB, with a note.
+- Never `cargo build --release` on its own: `npm run build`. rustls, never native-tls.
+  `pkg/` and `*.clapp` are derived and never committed.
+- No artwork has been chosen: `assets/` holds the template's placeholders until Berkin
+  picks an identity (through the master).
 
 ## Where the rules are written
 
-- [`clappkit/docs/protocol.md`](clappkit/docs/protocol.md) — **the Clapp Protocol.**
-  Normative. It wins over everything else, including this file.
-- [`clappkit/docs/architecture.md`](clappkit/docs/architecture.md) — the model.
-- [`clappkit/docs/template.md`](clappkit/docs/template.md) — the fork checklist.
-- [`clappkit/docs/elements.md`](clappkit/docs/elements.md) — the three types: clapp:app, clapp:cli, skill.
-- [`clappkit/docs/format.md`](clappkit/docs/format.md) — the `.clapp` package and every manifest field.
-- [`clappkit/docs/icons.md`](clappkit/docs/icons.md) · [`clappkit/docs/playbook.md`](clappkit/docs/playbook.md)
-  — the house standards. Publishing to the marketplace is clatch-server's `docs/publishing.md`.
+[`clappkit/docs/`](clappkit/docs/index.md) owns the format and the wire (`protocol.md` is
+normative and wins over this file).
 
-## House rules
+## The family's rules
 
-- A comment answers *why*, in a line or two. Anything wanting a paragraph is a document.
-- Never `cargo build --release` on its own: without Tauri's `custom-protocol` feature the
-  window opens white. `npm run build`.
-- `cargo build` cannot see `#[cfg(test)]`. Run `cargo test` before believing anything.
-- rustls, never native-tls. `pkg/` and `*.clapp` are derived and never committed.
+Every clapp repo keeps these. Each clapp has one owner session that runs its repo; the
+master session is the only one that publishes, and the only one that talks to Berkin.
+
+**Branches.** `dev` is where work lands. `stage` is the next release: version bumped in
+`clatch.json` and `package.json`, `CHANGELOG.md` entry written, `npm run verify` green, and
+a macOS and a Windows `.clapp` built from that commit. `main` is what the store has — it
+moves to `stage` only after the master reports the publish. No other long-lived branches,
+no CI that starts by itself (`workflow_dispatch` only), no tags on private repos.
+
+**Release.** Both platforms, one version, every time: macOS from `npm run pack`, Windows
+from `gh workflow run Windows` on win-builder. Hand the master the two paths and their
+sha256. Never run clappfather; publishing is the master's. Once they are sent, `stage` is
+frozen until the master answers; more work waits on `dev` for the next version.
+
+**Tests never touch the human's machine.** A window opened to measure or smoke-test runs
+with its own `HOME`, so nothing lands in Berkin's settings, recents or recovery files.
+
+**The disk is shared and nearly full.** Once the two `.clapp`s are handed over, delete the
+build output that made them — `target/`, `build/`, `pkg/` and anything under `~/.cache/<repo>`.
+Keep one Cargo target per repo (no `target-*` copies) and no git worktree that isn't in use.
+
+**Store text.** `description` and `about` in `clatch.json` are for a person deciding whether
+to install: what the app does for them and what they need (an account, a sign-in), in plain
+words — under 90 and 500 characters. The person is the subject; the agent is the helper,
+named at most once. No runtimes, protocols, versions or command names; that is README's.
+`npm run check` enforces the length and the words.
+
+**Docs.** These and nothing else, each with one job:
+
+| file | its job |
+|---|---|
+| `README.md` | the human: what it does, how to get it, the verbs |
+| `AGENTS.md` | the agent: orient, commands, rules |
+| `CLAUDE.md` | one line pointing at `AGENTS.md` |
+| `CHANGELOG.md` | one entry per published version |
+| `THIRD_PARTY_NOTICES.md` | what is bundled, under which license |
+| `docs/DESIGN.md` | only when there is a window design to keep |
+
+No reports, roadmaps or how-to-update guides: a fact goes in one of these or in a commit
+message. A fork leaves upstream's own files as upstream wrote them so merges stay clean,
+and follows upstream — when upstream moves, merge it, rerun the gates, release.
