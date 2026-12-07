@@ -36,6 +36,7 @@ agent ─ forma print … · cad … · server … ─▶ exec engine/forma-prin
 | `npm test` · `npm run typecheck` | Rust tests (the MCP handler runs in them) and the window's error guard · TypeScript |
 | `npm run engine` · `npm run build` | the four engine programs · engine + app |
 | `npm run pack` | the macOS `.clapp` and its `.sha256` |
+| `gh workflow run Windows -R arfium/forma-clapp --ref stage -f ref=stage` | the Windows `.clapp`, on GitHub's `windows-latest` (this repo is public; win-builder serves private ones). It lands in a draft release: download it, check the sha256, delete the draft. Run it once; a failure goes to the master with its log |
 
 One Cargo target, `src-tauri/target`: the engine builds there too (`static-release/`), and a
 dev binary in `target/release` finds it there. Develop against a depot with
